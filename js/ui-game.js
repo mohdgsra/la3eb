@@ -1,12 +1,12 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle } from './util.js?v=202612181503';
-import * as G from './game.js?v=202612181503';
-import * as repo from './repo.js?v=202612181503';
-import * as db from './db.js?v=202612181503';
-import { PRESET_CLUBS } from './clubs.js?v=202612181503';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181503';
-import { avatarSrc as avSrc } from './avatar.js?v=202612181503';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612181503';
+import { esc, toast, shuffle } from './util.js?v=202612181504';
+import * as G from './game.js?v=202612181504';
+import * as repo from './repo.js?v=202612181504';
+import * as db from './db.js?v=202612181504';
+import { PRESET_CLUBS } from './clubs.js?v=202612181504';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181504';
+import { avatarSrc as avSrc } from './avatar.js?v=202612181504';
+import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612181504';
 
 let ctx, game, lastTotals = null, busy = false;
 
@@ -488,7 +488,10 @@ function tbRun() {
     q2.shown++; save(); sfx('pick');
     const tile = document.querySelector(`.tb-step[data-k="${q2.shown - 1}"]`);
     if (tile) { tile.outerHTML = stepHTML(q2.steps[q2.shown - 1], q2.shown - 1, true); fitText(document.querySelector('.tb-steps')); }
-    drawTBDock();
+    // update only the hint so the host's buttons are never replaced under a finger
+    const h = document.querySelector('#dock .hint');
+    if (h && q2.shown < q2.steps.length) { h.textContent = `المحطة ${q2.shown} من ${q2.steps.length} — من يعرف اللاعب يقوله`; fitText(h.parentElement); }
+    else drawTBDock();
     if (q2.shown >= q2.steps.length) stopTBTimer();
   };
   if (q.shown === 0) tick();
