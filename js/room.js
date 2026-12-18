@@ -1,8 +1,8 @@
 // Phones join the game: the game screen opens a "room" (code + QR) and each competitor
 // answers from his own phone. Direct phone↔screen connection (WebRTC via PeerJS, free public
 // signalling server) — no accounts, no keys, nothing stored online.
-import { esc, toast } from './util.js?v=202612190004';
-import { modal } from './ui-common.js?v=202612190004';
+import { esc, toast } from './util.js?v=202612190015';
+import { modal } from './ui-common.js?v=202612190015';
 
 // Messages go through a free public relay — no accounts or keys. First choice: an MQTT broker over
 // secure websockets; if none answers (some networks block their ports) the ntfy.sh relay on the
@@ -48,7 +48,7 @@ function ntfyRelay() {
       es.onmessage = e => { const outer = dec(e.data); const m = outer && outer.message ? dec(outer.message) : null; if (m) fn(m); };
       setTimeout(r, 5000); streams.push(es);
     }),
-    pub: (topic, obj) => fetch(`https://ntfy.sh/${topic}`, { method: 'POST', body: JSON.stringify(obj) }).catch(() => {}),
+    pub: (topic, obj) => { const body = JSON.stringify(obj); return fetch(`https://ntfy.sh/${topic}`, { method: 'POST', body }).catch(() => fetch(`https://ntfy.sh/${topic}`, { method: 'POST', body, mode: 'no-cors' }).catch(() => {})); },
     onReconnect: () => {},
     end: () => streams.forEach(es => { try { es.close(); } catch {} }) };
 }
