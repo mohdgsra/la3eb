@@ -1,0 +1,242 @@
+ok 1993 UEFA Champions League final
+ok 1994 UEFA Champions League final
+ok 1995 UEFA Champions League final
+ok 1996 UEFA Champions League final
+ok 1997 UEFA Champions League final
+ok 1998 UEFA Champions League final
+ok 1999 UEFA Champions League final
+ok 2000 UEFA Champions League final
+ok 2001 UEFA Champions League final
+ok 2002 UEFA Champions League final
+ok 2003 UEFA Champions League final
+ok 2004 UEFA Champions League final
+ok 2005 UEFA Champions League final
+ok 2006 UEFA Champions League final
+ok 2007 UEFA Champions League final
+ok 2008 UEFA Champions League final
+ok 2009 UEFA Champions League final
+ok 2010 UEFA Champions League final
+ok 2011 UEFA Champions League final
+ok 2012 UEFA Champions League final
+ok 2013 UEFA Champions League final
+ok 2014 UEFA Champions League final
+ok 2015 UEFA Champions League final
+ok 2016 UEFA Champions League final
+ok 2017 UEFA Champions League final
+ok 2018 UEFA Champions League final
+ok 2019 UEFA Champions League final
+ok 2020 UEFA Champions League final
+ok 2021 UEFA Champions League final
+ok 2022 UEFA Champions League final
+ok 2023 UEFA Champions League final
+ok 2024 UEFA Champions League final
+ok 2025 UEFA Champions League final
+ok 1990 FIFA World Cup final
+ok 1994 FIFA World Cup final
+ok 1998 FIFA World Cup final
+ok 2002 FIFA World Cup final
+ok 2006 FIFA World Cup final
+ok 2010 FIFA World Cup final
+no lineups 2014 FIFA World Cup final (0)
+ok 2018 FIFA World Cup final
+ok 2022 FIFA World Cup final
+ok UEFA Euro 1996 final
+ok UEFA Euro 2000 final
+ok UEFA Euro 2004 final
+ok UEFA Euro 2008 final
+ok UEFA Euro 2012 final
+ok UEFA Euro 2016 final
+ok UEFA Euro 2020 final
+ok UEFA Euro 2024 final
+ok 2010 UEFA Europa League final
+ok 2011 UEFA Europa League final
+ok 2012 UEFA Europa League final
+ok 2013 UEFA Europa League final
+ok 2014 UEFA Europa League final
+ok 2015 UEFA Europa League final
+ok 2016 UEFA Europa League final
+ok 2017 UEFA Europa League final
+ok 2018 UEFA Europa League final
+ok 2019 UEFA Europa League final
+ok 2020 UEFA Europa League final
+ok 2021 UEFA Europa League final
+ok 2022 UEFA Europa League final
+ok 2023 UEFA Europa League final
+ok 2024 UEFA Europa League final
+ok 2025 UEFA Europa League final
+ok 1998 UEFA Cup final
+no lineups 1999 UEFA Cup final (1)
+ok 2000 UEFA Cup final
+ok 2001 UEFA Cup final
+ok 2002 UEFA Cup final
+ok 2003 UEFA Cup final
+ok 2004 UEFA Cup final
+ok 2005 UEFA Cup final
+ok 2006 UEFA Cup final
+ok 2007 UEFA Cup final
+ok 2008 UEFA Cup final
+ok 2009 UEFA Cup final
+ok 2000 FA Cup final
+ok 2001 FA Cup final
+ok 2002 FA Cup final
+ok 2003 FA Cup final
+ok 2004 FA Cup final
+ok 2005 FA Cup final
+ok 2006 FA Cup final
+ok 2007 FA Cup final
+ok 2008 FA Cup final
+ok 2009 FA Cup final
+ok 2010 FA Cup final
+ok 2011 FA Cup final
+ok 2012 FA Cup final
+no lineups 2013 FA Cup final (1)
+ok 2014 FA Cup final
+ok 2015 FA Cup final
+ok 2016 FA Cup final
+ok 2017 FA Cup final
+no lineups 2018 FA Cup final (1)
+ok 2019 FA Cup final
+no lineups 2020 FA Cup final (0)
+ok 2021 FA Cup final
+ok 2022 FA Cup final
+ok 2023 FA Cup final
+ok 2024 FA Cup final
+ok 2025 FA Cup final
+no lineups 2010 Copa del Rey final (1)
+ok 2011 Copa del Rey final
+ok 2012 Copa del Rey final
+ok 2013 Copa del Rey final
+ok 2014 Copa del Rey final
+ok 2015 Copa del Rey final
+ok 2016 Copa del Rey final
+ok 2017 Copa del Rey final
+ok 2018 Copa del Rey final
+ok 2019 Copa del Rey final
+ok 2020 Copa del Rey final
+ok 2021 Copa del Rey final
+ok 2022 Copa del Rey final
+ok 2023 Copa del Rey final
+ok 2024 Copa del Rey final
+ok 2025 Copa del Rey final
+ok 2010 DFB-Pokal final
+ok 2011 DFB-Pokal final
+ok 2012 DFB-Pokal final
+ok 2013 DFB-Pokal final
+ok 2014 DFB-Pokal final
+ok 2015 DFB-Pokal final
+ok 2016 DFB-Pokal final
+ok 2017 DFB-Pokal final
+ok 2018 DFB-Pokal final
+ok 2019 DFB-Pokal final
+ok 2020 DFB-Pokal final
+ok 2021 DFB-Pokal final
+ok 2022 DFB-Pokal final
+ok 2023 DFB-Pokal final
+ok 2024 DFB-Pokal final
+ok 2025 DFB-Pokal final
+ok 2010 Coppa Italia final
+ok 2011 Coppa Italia final
+ok 2012 Coppa Italia final
+ok 2013 Coppa Italia final
+ok 2014 Coppa Italia final
+ok 2015 Coppa Italia final
+ok 2016 Coppa Italia final
+ok 2017 Coppa Italia final
+ok 2018 Coppa Italia final
+ok 2019 Coppa Italia final
+ok 2020 Coppa Italia final
+ok 2021 Coppa Italia final
+ok 2022 Coppa Italia final
+ok 2023 Coppa Italia final
+ok 2024 Coppa Italia final
+ok 2025 Coppa Italia final
+missing 2010 EFL Cup final
+missing 2011 EFL Cup final
+missing 2012 EFL Cup final
+missing 2013 EFL Cup final
+missing 2014 EFL Cup final
+missing 2015 EFL Cup final
+missing 2016 EFL Cup final
+ok 2017 EFL Cup final
+ok 2018 EFL Cup final
+ok 2019 EFL Cup final
+ok 2020 EFL Cup final
+ok 2021 EFL Cup final
+ok 2022 EFL Cup final
+ok 2023 EFL Cup final
+ok 2024 EFL Cup final
+ok 2025 EFL Cup final
+ok 2004 Copa América final
+ok 2007 Copa América final
+ok 2011 Copa América final
+ok 2015 Copa América final
+ok 2019 Copa América final
+ok 2021 Copa América final
+ok 2024 Copa América final
+ok Copa América Centenario final
+missing 2005 FIFA Club World Cup final
+ok 2006 FIFA Club World Cup final
+ok 2007 FIFA Club World Cup final
+ok 2008 FIFA Club World Cup final
+ok 2009 FIFA Club World Cup final
+ok 2010 FIFA Club World Cup final
+no lineups 2011 FIFA Club World Cup final (1)
+ok 2012 FIFA Club World Cup final
+ok 2013 FIFA Club World Cup final
+ok 2014 FIFA Club World Cup final
+ok 2015 FIFA Club World Cup final
+ok 2016 FIFA Club World Cup final
+ok 2017 FIFA Club World Cup final
+ok 2018 FIFA Club World Cup final
+ok 2019 FIFA Club World Cup final
+ok 2020 FIFA Club World Cup final
+ok 2021 FIFA Club World Cup final
+ok 2022 FIFA Club World Cup final
+ok 2023 FIFA Club World Cup final
+missing 2024 FIFA Club World Cup final
+ok 2025 FIFA Club World Cup final
+ok 2000 UEFA Super Cup
+ok 2001 UEFA Super Cup
+ok 2002 UEFA Super Cup
+ok 2003 UEFA Super Cup
+ok 2004 UEFA Super Cup
+ok 2005 UEFA Super Cup
+ok 2006 UEFA Super Cup
+ok 2007 UEFA Super Cup
+ok 2008 UEFA Super Cup
+ok 2009 UEFA Super Cup
+ok 2010 UEFA Super Cup
+ok 2011 UEFA Super Cup
+ok 2012 UEFA Super Cup
+ok 2013 UEFA Super Cup
+ok 2014 UEFA Super Cup
+ok 2015 UEFA Super Cup
+ok 2016 UEFA Super Cup
+ok 2017 UEFA Super Cup
+ok 2018 UEFA Super Cup
+ok 2019 UEFA Super Cup
+ok 2020 UEFA Super Cup
+ok 2021 UEFA Super Cup
+ok 2022 UEFA Super Cup
+ok 2023 UEFA Super Cup
+ok 2024 UEFA Super Cup
+ok 2025 UEFA Super Cup
+ok 2004 Africa Cup of Nations final
+ok 2006 Africa Cup of Nations final
+ok 2008 Africa Cup of Nations final
+ok 2010 Africa Cup of Nations final
+ok 2012 Africa Cup of Nations final
+ok 2013 Africa Cup of Nations final
+ok 2015 Africa Cup of Nations final
+ok 2017 Africa Cup of Nations final
+ok 2019 Africa Cup of Nations final
+ok 2021 Africa Cup of Nations final
+ok 2023 Africa Cup of Nations final
+ok 2025 Africa Cup of Nations final
+ok 2004 AFC Asian Cup final
+ok 2007 AFC Asian Cup final
+ok 2011 AFC Asian Cup final
+ok 2015 AFC Asian Cup final
+ok 2019 AFC Asian Cup final
+ok 2023 AFC Asian Cup final
+450 lineups
