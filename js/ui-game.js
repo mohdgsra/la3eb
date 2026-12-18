@@ -1,12 +1,13 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle } from './util.js?v=202612182050';
-import * as G from './game.js?v=202612182050';
-import * as repo from './repo.js?v=202612182050';
-import * as db from './db.js?v=202612182050';
-import { PRESET_CLUBS } from './clubs.js?v=202612182050';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612182050';
-import { avatarSrc as avSrc } from './avatar.js?v=202612182050';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612182050';
+import { esc, toast, shuffle } from './util.js?v=202612182355';
+import * as G from './game.js?v=202612182355';
+import * as repo from './repo.js?v=202612182355';
+import * as db from './db.js?v=202612182355';
+import { PRESET_CLUBS } from './clubs.js?v=202612182355';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612182355';
+import * as room from './room.js?v=202612182355';
+import { avatarSrc as avSrc } from './avatar.js?v=202612182355';
+import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612182355';
 
 let ctx, game, lastTotals = null, busy = false;
 
@@ -21,7 +22,7 @@ export function mountGame(view, c) {
   draw();
   if (game.tiebreak && !game.tiebreak.done) { tbRun(); tbPrefetch(); } else autoPrompt();
 }
-export function unmountGame() { document.body.classList.remove('in-game'); stopSounds(); stopTBTimer(); document.querySelector('.paused')?.remove(); }
+export function unmountGame() { document.body.classList.remove('in-game'); stopSounds(); stopMusic(); stopTBTimer(); document.querySelector('.paused')?.remove(); }
 
 const comp = i => game.competitors[i];
 const save = () => ctx.save(game);
@@ -115,8 +116,13 @@ function draw() {
   if (game.tiebreak && !game.tiebreak.done) return drawTB();
   const r = R();
   const el = document.getElementById('game'); if (!el) return;
-  el.innerHTML = scoreboardHTML() + (r.type === 'clubs3' ? clubsBoard(r) : promptBoard(r)) + answersHTML(r);
+  el.classList.toggle('auction', r.type === 'auction');
+  el.innerHTML = scoreboardHTML() + (r.type === 'auction' ? auctionBoard(r) + auctionPanel(r) : (r.type === 'clubs3' ? clubsBoard(r) : promptBoard(r)) + answersHTML(r));
   drawDock();
+  // background music while the competitors are thinking (question ready, answers not all in)
+  const ready = r.type === 'auction' ? ['bid', 'answer'].includes(r.phase) : r.type === 'clubs3' ? r.clubs.every(x => x.club) : r.type === 'club' ? !!r.club : !!r.player;
+  if (ready && !game.paused && (r.type === 'auction' || r.answers.some(a => !(a.player || a.club || a.skip)))) startMusic(); else stopMusic();
+  if (r.type === 'auction') el.querySelector('[data-adec]') && (el.querySelector('[data-adec]').onclick = e => { const b = e.target.closest('[data-v]'); if (b) aucDecide(b.dataset.v); });
   wire(el);
   fitText(el);
   el.querySelectorAll('img').forEach(im => im.complete || im.addEventListener('load', () => fitText(el), { once: true }));
@@ -124,9 +130,14 @@ function draw() {
   const t = G.totals(game).map(x => x.score);
   if (lastTotals) t.forEach((v, i) => { const d = v - lastTotals[i]; if (d) { const sb = el.querySelector(`[data-sb="${i}"]`); sb?.insertAdjacentHTML('beforeend', `<span class="gain">${d > 0 ? '+' : ''}${d}</span>`); } });
   lastTotals = t;
+  syncPhones();
 }
 
 function nextHint(r) {
+  if (r.type === 'auction') {
+    const last = game.round >= game.totalRounds;
+    return { text: last ? 'انتهت الجولة الأخيرة' : 'انتهت الجولة', act: nextRound, label: last ? 'النتيجة النهائية' : 'الجولة التالية', primary: true };
+  }
   if (r.type === 'clubs3') {
     const s = r.clubs.findIndex(x => !x.club);
     if (s >= 0) return game.randomClubs
@@ -145,12 +156,15 @@ function nextHint(r) {
 }
 
 function drawDock() {
-  const r = R(), h = nextHint(r);
+  const r = R();
   const d = document.getElementById('dock'); if (!d) return;
+  if (r.type === 'auction' && r.phase !== 'done') return aucDock(d, r);
+  const h = nextHint(r);
   const out = bannerHTML(r);
-  d.innerHTML = `<div class="in"><button class="btn sm ghost" id="g-menu" aria-label="قائمة المقدم">☰</button>${isStandalone() ? '' : `<button class="btn sm ghost" id="g-fs" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>`}${out ? `<span class="hint" data-fit="9">${out}</span>` : `<span class="hint" data-fit="9">${esc(h.text)}</span>`}
+  d.innerHTML = `<div class="in"><button class="btn sm ghost" id="g-menu" aria-label="قائمة المقدم">☰</button><button class="btn sm ghost" id="g-inv" aria-label="ادعُ المتسابقين بالجوال" title="ادعُ المتسابقين بالجوال">📲</button>${isStandalone() ? '' : `<button class="btn sm ghost" id="g-fs" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>`}${out ? `<span class="hint" data-fit="9">${out}</span>` : `<span class="hint" data-fit="9">${esc(h.text)}</span>`}
     ${h.all ? '<button class="btn sm" id="g-all">كشف الكل</button>' : ''}${h.rnd ? '<button class="btn sm" id="g-rnd" title="اختيار الأندية الثلاثة عشوائياً">🎲 عشوائي</button>' : ''}${h.act ? `<button class="btn ${h.primary ? 'primary' : ''}" id="g-act">${esc(h.label)}</button>` : ''}</div>`;
   d.querySelector('#g-menu').onclick = menu;
+  d.querySelector('#g-inv') && (d.querySelector('#g-inv').onclick = invitePhones);
   d.querySelector('#g-fs') && (d.querySelector('#g-fs').onclick = toggleFull);
   fitText(d);
   d.querySelector('#g-act') && (d.querySelector('#g-act').onclick = h.act);
@@ -190,6 +204,23 @@ async function computeChecks(r, a) {
     const c = repo.checkPlayerClub(p, s.club.id);
     return { clubId: s.club.id, result: c.result, reason: c.reason, sourceUrl: c.team?.sources?.[0]?.url || p.links?.wikidata };
   });
+}
+
+async function applyAnswer(i, p, club) {
+  const r = R(), a = r.answers[i];
+  if (a.revealed) return;
+  if (r.type === 'clubs3') {
+    a.skip = false; a.player = { id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '' }; await computeChecks(r, a);
+  } else if (r.type === 'club') {
+    const full = await repo.getPlayer(p.id);
+    a.skip = false; a.player = { id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '' };
+    const ck = repo.checkPlayerClub(full, r.club.id); a.result = ck.result; a.reason = ck.reason; a.sourceUrl = ck.team?.sources?.[0]?.url || full.links?.wikidata;
+  } else if (club) {
+    a.skip = false; a.club = { id: club.id, ar: club.ar, en: club.en, logo: club.logo || '' };
+    const full = await repo.getPlayer(r.player.id);
+    const ck = repo.checkPlayerClub(full, club.id); a.result = ck.result; a.reason = ck.reason; a.sourceUrl = ck.team?.sources?.[0]?.url || full.links?.wikidata;
+  }
+  sfx('pick'); save(); draw();
 }
 
 async function onAnswer(i) {
@@ -288,6 +319,7 @@ function resetAnswers(r) { r.answers.forEach(a => { a.club = null; a.player = nu
 // automatic modes choose the player / club themselves
 async function autoPrompt(force = false) {
   const r = R();
+  if (r.type === 'auction') { if (r.phase === 'clubs' && !busy) aucClubs(); return; }
   if (game.randomClubs && r.type === 'clubs3' && r.clubs.every(x => !x.club) && !busy) return randomClubs();
   if (busy || game.mode === 'manual' || game.mode === 'classic') return;
   if (r.type === 'club' && (!r.club || force)) {
@@ -334,10 +366,212 @@ async function finish() {
   location.hash = '#results';
 }
 
+// ---------- phones: each competitor answers from his own phone ----------
+async function invitePhones() {
+  try {
+    toast('جاري فتح الغرفة…');
+    await room.openHost({ comps: game.competitors, onMsg: onPhone, onChange: () => { syncPhones(); } });
+    room.inviteModal();
+    syncPhones();
+  } catch { toast('تعذّر فتح الغرفة — تأكد من الإنترنت وحاول مرة ثانية', 'bad'); }
+}
+const clubsOf = r => r.type === 'clubs3' ? r.clubs.filter(x => x.club).map(x => ({ id: x.club.id, ar: x.club.ar, en: x.club.en, logo: x.club.logo })) : r.type === 'auction' ? r.clubs : r.type === 'club' && r.club ? [r.club] : [];
+function phonePrompt(i) {
+  if (!game) return null;
+  const score = G.totals(game)[i].score;
+  const wait = (text, emoji = '⏳') => ({ t: 'wait', text, emoji, score, clubs: clubsOf(R()) });
+  if (game.status === 'finished') return wait('انتهت اللعبة — شوف النتيجة على الشاشة', '🏆');
+  if (game.tiebreak && !game.tiebreak.done) return wait('كسر التعادل — جاوب بصوتك والمقدم يحسب', '⚔️');
+  if (game.paused) return wait('اللعبة متوقفة مؤقتاً', '⏸');
+  const r = R(), key = `${game.id}:${r.n}`;
+  if (r.type === 'auction') {
+    if (r.phase === 'bid') {
+      if (aucCur(r) === i) return { t: 'bid', k: `${key}:bid:${r.bid}:${r.active.join('')}`, bid: r.bid, canPass: true, clubs: r.clubs };
+      return wait(r.active.includes(i) ? `المزايدة الحالية ${r.bid || 0} — انتظر دورك` : 'قلت «انزل لي» 🥊 — انتظر', '🥊');
+    }
+    if (r.phase === 'answer') {
+      const ok = r.named.filter(x => x.result === 'yes').length;
+      if (r.bidder === i && !r.named.some(x => x.result === 'uncertain')) return { t: 'ask', kind: 'player', k: `${key}:auc:${r.named.length}`, title: `لاعب ${ok + 1} من ${r.bid} لعب للناديين`, clubs: r.clubs };
+      return wait(r.bidder === i ? 'المقدم يراجع الإجابة…' : `${comp(r.bidder).name} يحاول يجيب ${r.bid} — ${ok} للحين`, '👀');
+    }
+    return wait(r.phase === 'done' ? (r.success ? 'نجح المزايد!' : 'فشل المزايد!') : 'جاري اختيار الناديين…');
+  }
+  const ready = r.type === 'clubs3' ? r.clubs.every(x => x.club) : r.type === 'club' ? !!r.club : !!r.player;
+  const a = r.answers.find(x => x.comp === i);
+  if (!ready) return wait(r.type === 'clubs3' ? 'الأندية تنختار…' : 'المقدم يجهز السؤال…');
+  if (a && !(a.player || a.club || a.skip)) {
+    if (r.type === 'player') return { t: 'ask', kind: 'club', k: `${key}:club`, title: `نادي لعب له ${r.player.nameAr || r.player.nameEn}` };
+    return { t: 'ask', kind: 'player', k: `${key}:pl`, title: r.type === 'club' ? `لاعب لعب لـ${r.club.ar}` : 'لاعب لعب للأندية الثلاثة', clubs: clubsOf(r) };
+  }
+  return wait(a?.revealed ? `أخذت ${G.points(game, r, a)} ${G.points(game, r, a) === 1 ? 'نقطة' : 'نقاط'} في هالجولة` : 'وصلت إجابتك — انتظر الكشف', a?.revealed ? '🎯' : '✅');
+}
+function syncPhones() { if (room.hostCode() && game) room.pushPrompts(game.competitors.map((_, i) => phonePrompt(i))); }
+async function onPhone(i, msg) {
+  const want = phonePrompt(i);
+  if (!want || want.k !== msg.k) return;                   // an old question
+  const r = R();
+  if (msg.t === 'bid' && want.t === 'bid') return aucBid(+msg.n);
+  if (msg.t === 'pass' && want.t === 'bid') return aucPass();
+  if (msg.t !== 'ans') return;
+  if (r.type === 'auction') {
+    if (G.usedPlayerIds(game).has(msg.p?.id)) return room.sendTo(i, { t: 'reject', k: msg.k, text: 'هذا اللاعب انذكر قبل — اختر غيره' });
+    return aucName(msg.p);
+  }
+  const ai = r.answers.findIndex(x => x.comp === i);
+  if (ai < 0) return;
+  if (msg.p && G.usedPlayerIds(game).has(msg.p.id)) { room.sendTo(i, { t: 'reject', k: msg.k, text: 'هذا اللاعب انذكر قبل — اختر غيره' }); return; }
+  await applyAnswer(ai, msg.p ? { ...msg.p, image: { url: msg.p.image } } : null, msg.c || null);
+  toast(`📱 ${comp(i).name} جاوب`);
+}
+
+// ---------- «انزل لي» — auction with two clubs ----------
+function auctionBoard(r) {
+  const cl = r.clubs.length ? r.clubs.map((c, k) => `<div class="slot filled" style="--c:var(--neon2)"><span class="by" data-fit="7" data-fit-group="by"><b>${k + 1}</b></span><span class="lg">${logoImg(c, 128)}</span><span class="cn" data-fit="8" data-fit-group="cn">${esc(c.ar || c.en)}</span></div>`).join('')
+    : [1, 2].map(k => `<div class="slot"><span class="by"><b>${k}</b></span><span class="lg"><span class="q">?</span></span><span class="cn muted">${busy ? 'جاري الاختيار…' : '…'}</span></div>`).join('');
+  return `<div class="board">${roundNoHTML(r)}<div class="slots n2">${cl}</div></div>`;
+}
+const aucCur = r => r.active[r.turn % r.active.length];
+function auctionPanel(r) {
+  if (r.phase === 'clubs') return `<div class="auc"><div class="auc-msg">🎲 جاري اختيار ناديين لعب لهم لاعبين كثير…</div></div>`;
+  if (r.phase === 'bid') {
+    const cur = aucCur(r);
+    return `<div class="auc"><div class="auc-top"><span>المزايدة الحالية</span><b class="bidn">${r.bid || '—'}</b><span data-fit="9">${r.bidder != null ? 'لـ ' + esc(comp(r.bidder).name) : 'ما أحد زايد للحين'}</span></div>
+      <div class="auc-comps">${r.order.map(i => { const c = comp(i), out = !r.active.includes(i);
+        return `<div class="ac ${i === cur ? 'now' : ''} ${out ? 'out' : ''}" style="--c:${c.color}"><img src="${esc(avatarSrc(c))}" alt=""><b data-fit="8" data-fit-group="acn">${esc(c.name)}</b><small>${out ? '🥊 انزل لي' : i === r.bidder ? `أعلى مزايد (${r.bid})` : i === cur ? 'دوره' : 'ينتظر'}</small></div>`; }).join('')}</div>
+      <div class="auc-msg">كم لاعب تقدر تذكر لعبوا مباريات رسمية للناديين؟ دور <b style="color:${comp(cur).color}">${esc(comp(cur).name)}</b>: يزايد بعدد أعلى أو يقول «انزل لي!»</div></div>`;
+  }
+  const b = comp(r.bidder), done = r.phase === 'done';
+  const ok = r.named.filter(x => x.result === 'yes').length;
+  const unc = r.named.find(x => x.result === 'uncertain');
+  return `<div class="auc ${done ? (r.success ? 'win' : 'fail') : ''}" style="--c:${b.color}"><div class="auc-top"><span data-fit="9">${esc(b.name)} ${done ? '' : 'لازم يجيب'}</span><b class="bidn">${ok} / ${r.bid}</b><span data-fit="9">${done ? (r.success ? `نجح! +${r.bid}` : 'فشل — كل واحد من الباقين +1') : 'لاعبين لعبوا للناديين'}</span></div>
+    <div class="fps">${r.named.map(x => `<span class="fp ${x.result === 'yes' ? 'ok' : x.result === 'no' ? 'bad' : 'unc'}">${playerImg(x.player.image, x.player.nameAr)}<b data-fit="8" data-fit-group="fpn">${esc(x.player.nameAr || x.player.nameEn)}</b><i>${x.result === 'yes' ? '✓' : x.result === 'no' ? '✗' : '؟'}</i></span>`).join('')}
+      ${!r.named.length && !done ? `<span class="auc-empty">اكتب اللاعبين واحد واحد</span>` : ''}</div>
+    ${unc ? `<div class="decide" data-adec><span class="badge warn">غير موثّق: ${esc(unc.player.nameAr || '')}</span><span class="muted">${esc(unc.reason || '')}</span><button class="btn sm" data-v="yes">✓ احسبها صحيحة</button><button class="btn sm danger" data-v="no">✗ احسبها خطأ</button></div>` : ''}
+    ${done && r.examples?.length ? `<div class="miss"><small>${r.success ? 'لاعبين ثانيين لعبوا للناديين:' : 'لاعبين كانوا ينفعون:'}</small><div class="fps">${r.examples.map(e => `<span class="fp missed">${playerImg(e.image, e.nameAr)}<b data-fit="8" data-fit-group="fpm">${esc(e.nameAr || e.nameEn)}</b></span>`).join('')}</div></div>` : ''}
+  </div>`;
+}
+function aucDock(d, r) {
+  let hint = '', btns = '';
+  if (r.phase === 'clubs') { hint = busy ? 'جاري اختيار الناديين…' : 'اختيار ناديين'; btns = busy ? '' : '<button class="btn primary" data-x="clubs">🎲 ناديين</button>'; }
+  else if (r.phase === 'bid') {
+    const c = comp(aucCur(r));
+    hint = `دور ${c.name}`;
+    btns = `<button class="btn danger" data-x="pass">🥊 انزل لي!</button>${[1, 2, 3].map(k => `<button class="btn ${k === 1 ? 'primary' : ''}" data-x="bid" data-n="${r.bid + k}">أزايد ${r.bid + k}</button>`).join('')}`;
+  } else if (r.phase === 'answer') {
+    const ok = r.named.filter(x => x.result === 'yes').length;
+    hint = `${comp(r.bidder).name}: اللاعب ${ok + 1} من ${r.bid}`;
+    btns = r.named.some(x => x.result === 'uncertain') ? '' : `<button class="btn" data-x="give">استسلم</button><button class="btn primary" data-x="name">إدخال لاعب</button>`;
+  }
+  d.innerHTML = `<div class="in"><button class="btn sm ghost" id="g-menu" aria-label="لوحة التحكم">☰</button><button class="btn sm ghost" id="g-inv" aria-label="ادعُ المتسابقين بالجوال">📲</button>${isStandalone() ? '' : `<button class="btn sm ghost" id="g-fs" aria-label="ملء الشاشة">⛶</button>`}<span class="hint" data-fit="9">${esc(hint)}</span>${btns}</div>`;
+  d.querySelector('#g-menu').onclick = menu;
+  d.querySelector('#g-inv') && (d.querySelector('#g-inv').onclick = invitePhones);
+  d.querySelector('#g-fs') && (d.querySelector('#g-fs').onclick = toggleFull);
+  d.querySelectorAll('[data-x]').forEach(b => b.onclick = () => {
+    const x = b.dataset.x;
+    if (x === 'clubs') aucClubs();
+    if (x === 'bid') aucBid(+b.dataset.n);
+    if (x === 'pass') aucPass();
+    if (x === 'name') aucName();
+    if (x === 'give') aucGiveUp();
+  });
+  fitText(d);
+}
+async function aucClubs() {
+  const r = R(); if (busy || r.type !== 'auction') return;
+  busy = true; draw();
+  try {
+    const recent = new Set(game.rounds.filter(x => x !== r).slice(-2).flatMap(x => (x.clubs || []).map(c => c.id || c.club?.id)));
+    const used = new Set(game.rounds.filter(x => x.type === 'auction' && x !== r && x.clubs?.length).map(x => x.clubs.map(c => c.id).sort().join()));
+    const t = await repo.randomTrio({ n: 2, minAnswers: 6, usedClubs: recent, usedCombos: used });
+    const full = await repo.getClubs(t.ids);
+    r.clubs = t.ids.map(id => { const c = full.get(id) || PRESET_CLUBS.find(x => x.id === id); return { id: c.id, ar: c.ar, en: c.en, logo: c.customLogo || c.logo || '', country: c.country || '' }; });
+    r.total = t.answers.length;
+    r.phase = 'bid'; r.turn = 0; sfx('round');
+  } catch { toast('تعذّر اختيار الناديين — حاول مرة ثانية', 'bad'); }
+  finally { busy = false; save(); draw(); }
+}
+function aucBid(n) {
+  const r = R(); if (r.phase !== 'bid') return;
+  const cur = aucCur(r);
+  if (n <= r.bid) return;
+  r.bid = n; r.bidder = cur; sfx('pick');
+  r.turn = (r.active.indexOf(cur) + 1) % r.active.length;
+  if (r.active.length === 1) return aucStartAnswer(r);
+  save(); draw();
+}
+function aucPass() {
+  const r = R(); if (r.phase !== 'bid') return;
+  const cur = aucCur(r);
+  const idx = r.active.indexOf(cur);
+  r.active.splice(idx, 1); sfx('no');
+  if (r.active.length === 1) {
+    if (r.bidder == null) { r.bidder = r.active[0]; r.bid = Math.max(1, r.bid); }
+    if (r.active[0] === r.bidder) return aucStartAnswer(r);
+  }
+  r.turn = idx % r.active.length;
+  // everyone else said «انزل لي» to the top bidder
+  if (r.bidder != null && r.active.length === 1) return aucStartAnswer(r);
+  save(); draw();
+}
+function aucStartAnswer(r) {
+  r.phase = 'answer'; r.active = [r.bidder];
+  toast(`🥊 ${comp(r.bidder).name} لازم يجيب ${r.bid} ${r.bid === 1 ? 'لاعب' : 'لاعبين'}!`);
+  sfx('round'); save(); draw();
+}
+async function aucName(given) {
+  const r = R(); if (r.phase !== 'answer' || busy) return;
+  const ok = r.named.filter(x => x.result === 'yes').length;
+  const p = given ? { ...given, image: { url: given.image } } : await pickPlayer({ title: `${comp(r.bidder).name} — لاعب ${ok + 1} من ${r.bid}`, used: G.usedPlayerIds(game), hideClubs: true });
+  if (!p) return;
+  if (given && G.usedPlayerIds(game).has(p.id)) return toast('هذا اللاعب انذكر قبل', 'bad');
+  busy = true;
+  try {
+    const full = await repo.getPlayer(p.id);
+    const checks = r.clubs.map(c => repo.checkPlayerClub(full, c.id));
+    const result = checks.some(c => c.result === 'no') ? 'no' : checks.every(c => c.result === 'yes') ? 'yes' : 'uncertain';
+    const reason = checks.map((c, k) => `${r.clubs[k].ar}: ${c.reason || ''}`).join(' · ');
+    r.named.push({ player: { id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '' }, result, reason });
+  } finally { busy = false; }
+  aucAfterCheck(r);
+}
+function aucAfterCheck(r) {
+  const last = r.named[r.named.length - 1];
+  if (last.result === 'no') { sfx('no'); return aucEnd(r, false); }
+  if (last.result === 'uncertain') { save(); return draw(); }
+  sfx('yes');
+  if (r.named.filter(x => x.result === 'yes').length >= r.bid) return aucEnd(r, true);
+  save(); draw();
+}
+async function aucDecide(v) {
+  const r = R(); const x = r.named.find(n => n.result === 'uncertain'); if (!x) return;
+  x.result = v; x.reason = 'قرار المقدم';
+  for (const c of r.clubs) { try { const full = await repo.getPlayer(x.player.id); if (repo.checkPlayerClub(full, c.id).result === 'uncertain') await repo.setManualDecision(x.player.id, c.id, v, 'قرار أثناء اللعب'); } catch {} }
+  aucAfterCheck(r);
+}
+async function aucGiveUp() { const r = R(); if (await confirmBox(`${comp(r.bidder).name} يستسلم؟ كل واحد من الباقين ياخذ نقطة.`)) aucEnd(r, false); }
+async function aucEnd(r, success) {
+  r.success = success; r.phase = 'done';
+  r.answers.forEach(a => { a.revealed = true; if (a.comp === r.bidder) { a.result = success ? 'yes' : 'no'; a.pts = success ? r.bid : 0; } else { a.result = null; a.pts = success ? 0 : 1; } });
+  save(); draw();
+  if (success) { setTimeout(() => { sfx('treble'); confetti(1800); }, 300); }
+  try { r.examples = await repo.trioAnswers(r.clubs.map(c => c.id), { exclude: r.named.map(x => x.player.id), limit: 6 }); save(); if (R() === r) draw(); } catch {}
+}
+
+function playersPanel() {
+  const rk = G.ranking(game);
+  const phones = room.phoneStatus();
+  modal({ title: '👥 المتسابقين', body: `<div class="pl-list">${rk.map(x => { const c = comp(x.i); const ph = phones[x.i];
+    return `<div class="pl-row" style="--c:${c.color}"><img src="${esc(avatarSrc(c))}" alt=""><b>${esc(c.name)}</b><span class="muted small">${ph ? '📱 متصل' : ''}</span><span class="sc">${x.score}</span><small class="muted">#${x.rank}</small></div>`; }).join('')}</div>` });
+}
+
 function menu() {
   const r = R();
-  const m = modal({ title: 'لوحة المقدم', body: `<div class="row">
-    <button class="btn" data-a="fs">${document.fullscreenElement ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'}</button>
+  const m = modal({ title: 'لوحة التحكم', body: `<div class="ctl-grid">
+    <button class="btn" data-a="invite">📲 ادعُ المتسابقين</button>
+    <button class="btn" data-a="fs">⛶ ${document.fullscreenElement ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'}</button>
+    <button class="btn" data-a="music">${musicOn() ? '🔇 اقفل موسيقى الخلفية' : '🎵 شغّل موسيقى الخلفية'}</button>
+    <button class="btn" data-a="players">👥 المتسابقين</button></div>
+    <div class="row" style="margin-top:10px">
     ${game.tiebreak && !game.tiebreak.done ? `<button class="btn" data-a="tbskip">لاعب آخر (كسر التعادل)</button><button class="btn" data-a="tbend">إنهاء بالتعادل بدون كسر</button>` : ''}
     ${r.type === 'clubs3' && !roundLocked(r) ? '<button class="btn" data-a="rnd">🎲 أندية عشوائية لهذه الجولة</button>' : ''}
     <button class="btn" data-a="pause">${game.paused ? 'استئناف' : 'إيقاف مؤقت'}</button>
@@ -355,6 +589,9 @@ function menu() {
     const a = b.dataset.a; m.close();
     if (a === 'pause') togglePause();
     if (a === 'fs') toggleFull();
+    if (a === 'music') { setMusicOn(!musicOn()); draw(); toast(musicOn() ? 'الموسيقى شغالة' : 'الموسيقى مقفلة'); }
+    if (a === 'players') playersPanel();
+    if (a === 'invite') invitePhones();
     if (a === 'rnd') randomClubs();
     if (a === 'tbskip') tbNewQuestion(true);
     if (a === 'tbend') { if (await confirmBox('إنهاء اللعبة بالتعادل؟')) { game.tiebreak.done = true; game.tiebreak.skipped = true; finish(); } }

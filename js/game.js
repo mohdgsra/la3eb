@@ -1,5 +1,5 @@
 // Game rules and state (no screen code here).
-import { uid } from './util.js?v=202612182050';
+import { uid } from './util.js?v=202612182355';
 
 export const COLORS = [
   { key: 'orange', name: 'برتقالي', hex: '#ff8a1f' },
@@ -13,6 +13,7 @@ export const MODES = {
   club: { name: 'تاريخ النادي', short: 'تاريخ النادي', desc: 'يظهر نادٍ، وكل متسابق يذكر لاعباً لعب له.', round: 'club' },
   legends: { name: 'أساطير الكرة', short: 'الأساطير', desc: 'مثل اكتشاف اللاعب لكن مع لاعبين معتزلين وأساطير.', round: 'player' },
   mixed: { name: 'تحدي منوّع', short: 'منوّع', desc: 'جولات مختلطة: لاعب حالي، أسطورة، أو نادٍ.', round: 'mixed' },
+  auction: { name: 'انزل لي 🥊 (مزايدة)', short: 'انزل لي', desc: 'ناديين: زايد كم لاعب تقدر تذكر أو قل «انزل لي». أعلى مزايد لازم يجيبهم.', round: 'auction' },
   manual: { name: 'التحدي اليدوي', short: 'يدوي', desc: 'المقدم يبحث عن لاعب بنفسه ويضعه في الجولة، والمتسابقون يذكرون أنديته.', round: 'player' },
 };
 
@@ -38,6 +39,7 @@ export function roundType(g, r) {
 export function makeRound(g, r = g.round) {
   const type = roundType(g, r);
   const order = rot(r);
+  if (type === 'auction') return { n: r, type, order, clubs: [], phase: 'clubs', active: [...order], turn: 0, bid: 0, bidder: null, named: [], answers: order.map(c => ({ comp: c, result: null, revealed: false, pts: 0 })) };
   if (type === 'clubs3') return { n: r, type, order, clubs: order.map((c, i) => ({ slot: i + 1, by: c, club: null })), answers: order.map(c => ({ comp: c, player: null, checks: [], revealed: false, points: 0 })) };
   if (type === 'club') return { n: r, type, order, club: null, answers: order.map(c => ({ comp: c, player: null, result: null, revealed: false, points: 0 })) };
   return { n: r, type: 'player', legend: type === 'legend', order, player: null, answers: order.map(c => ({ comp: c, club: null, result: null, revealed: false, points: 0 })) };
@@ -51,6 +53,7 @@ export function current(g) {
 
 export function points(g, r, a) {
   const s = g.scoring;
+  if (r.type === 'auction') return a.pts || 0;
   if (r.type === 'clubs3') {
     const yes = a.checks.filter(c => c.result === 'yes').length;
     return yes * s.perClub + (yes === 3 ? s.trebleBonus : 0);
@@ -61,6 +64,7 @@ export function points(g, r, a) {
 }
 
 export function isRoundComplete(r) {
+  if (r.type === 'auction') return r.phase === 'done';
   return r.answers.every(a => a.revealed && (r.type === 'clubs3' ? a.checks.every(c => c.result !== 'uncertain') : a.result !== 'uncertain'));
 }
 
@@ -113,6 +117,7 @@ export function usedPlayerIds(g) {
   for (const r of g.rounds) {
     if (r.player) s.add(r.player.id);
     for (const a of r.answers) if (a.player) s.add(a.player.id);
+    for (const x of r.named || []) if (x.player) s.add(x.player.id);
   }
   return s;
 }

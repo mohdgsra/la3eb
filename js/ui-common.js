@@ -1,5 +1,5 @@
 // Shared screen pieces: modal, images with safe fallbacks, sounds, confetti.
-import { esc, initials } from './util.js?v=202612182050';
+import { esc, initials } from './util.js?v=202612182355';
 
 export const SIL = c => 'data:image/svg+xml;utf8,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><circle cx="50" cy="36" r="20" fill="${c || '#5a7a64'}"/><path d="M12 108c2-28 18-42 38-42s36 14 38 42z" fill="${c || '#5a7a64'}"/></svg>`);
@@ -273,3 +273,50 @@ export const ICON = {
   addEventListener('resize', set); window.visualViewport?.addEventListener('resize', set);
   addEventListener('orientationchange', () => setTimeout(set, 300));
 })();
+
+// ---------- background music while players think (made in the browser, no files) ----------
+let musicTimer = null, musicGain = null, musicStep = 0, musicWanted = false;
+export const musicOn = () => { try { return localStorage.getItem('trio_music') !== 'off'; } catch { return true; } };
+export function setMusicOn(v) { try { localStorage.setItem('trio_music', v ? 'on' : 'off'); } catch {} if (!v) stopMusic(); else if (musicWanted) startMusic(); }
+const BASS = [55, 55, 65.4, 55, 49, 49, 58.3, 61.7];        // tense minor riff (A1 …)
+export function startMusic() {
+  musicWanted = true;
+  if (!musicOn() || !soundOn || musicTimer) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    musicGain = actx.createGain(); musicGain.gain.value = 0; musicGain.connect(actx.destination);
+    musicGain.gain.linearRampToValueAtTime(.55, actx.currentTime + 1.2);
+    const beat = 60 / 118 / 2;                                    // eighth notes at 118 bpm
+    let next = actx.currentTime + .05;
+    const hit = (t, f0, f1, d, type, vol) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + d);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g).connect(musicGain); o.start(t); o.stop(t + d + .02);
+    };
+    const noise = (t, d, vol) => {
+      const b = actx.createBuffer(1, Math.floor(actx.sampleRate * d), actx.sampleRate), ch = b.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length);
+      const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      f.type = 'highpass'; f.frequency.value = 7000; g.gain.value = vol; s.buffer = b; s.connect(f).connect(g).connect(musicGain); s.start(t);
+    };
+    musicTimer = setInterval(() => {
+      while (next < actx.currentTime + .25) {
+        const k = musicStep % 16;
+        if (k % 4 === 0) hit(next, 120, 45, .22, 'sine', .9);            // kick
+        if (k % 8 === 4) noise(next, .12, .35);                            // snare-ish
+        noise(next, .03, k % 2 ? .12 : .2);                                 // hi-hat
+        if (k % 2 === 0) hit(next, BASS[(musicStep >> 1) % 8], 0, beat * 1.8, 'sawtooth', .16);
+        if (k === 14 || k === 15) hit(next, 880, 0, .06, 'square', .05);    // tick-tock
+        next += beat; musicStep++;
+      }
+    }, 80);
+  } catch {}
+}
+export function stopMusic(keepWanted = false) {
+  if (!keepWanted) musicWanted = false;
+  if (!musicTimer) return;
+  clearInterval(musicTimer); musicTimer = null;
+  try { const g = musicGain; g.gain.cancelScheduledValues(actx.currentTime); g.gain.setValueAtTime(g.gain.value, actx.currentTime); g.gain.linearRampToValueAtTime(0, actx.currentTime + .4); setTimeout(() => g.disconnect(), 600); } catch {}
+}

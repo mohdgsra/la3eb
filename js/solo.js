@@ -1,12 +1,12 @@
 // Solo challenge: three random clubs, name a player who played for all three.
 // Every correct answer adds to the streak; a wrong answer ends the run.
-import { esc, toast } from './util.js?v=202612182050';
-import * as repo from './repo.js?v=202612182050';
-import * as db from './db.js?v=202612182050';
-import { PRESET_CLUBS } from './clubs.js?v=202612182050';
-import { pickPlayer } from './ui-pickers.js?v=202612182050';
-import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612182050';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612182050';
+import { esc, toast } from './util.js?v=202612182355';
+import * as repo from './repo.js?v=202612182355';
+import * as db from './db.js?v=202612182355';
+import { PRESET_CLUBS } from './clubs.js?v=202612182355';
+import { pickPlayer } from './ui-pickers.js?v=202612182355';
+import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds , startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612182355';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612182355';
 
 const SKIPS = 3;            // «تغيير الأندية» per run
 const LIVES = 3;            // wrong answers allowed in «أكبر عدد»
@@ -53,7 +53,7 @@ function chooseMode(first = false, canContinue = false) {
     draw(); nextQuestion();
   };
 }
-export function unmountSolo() { document.body.classList.remove('in-game'); stopSounds(); }
+export function unmountSolo() { stopMusic(); document.body.classList.remove('in-game'); stopSounds(); }
 
 async function nextQuestion(skip = false) {
   if (busy) { if (skip) toast('لحظة… جاري اختيار الأندية'); return; }
@@ -221,6 +221,7 @@ function exampleHTML(q) {
 }
 
 function drawDock(msg) {
+  if (!msg && run?.q?.state === 'ask') startMusic(); else stopMusic();
   const d = document.getElementById('dock'); if (!d) return;
   const q = run?.q;
   let hint = msg || '', btns = '';
@@ -258,6 +259,7 @@ function menu() {
   const m = modal({ title: 'التحدي الفردي', body: `<div class="row">
     <button class="btn primary" data-a="mode">تغيير الطور (${esc(M().title)})</button>
     <button class="btn" data-a="fs">ملء الشاشة</button>
+    <button class="btn" data-a="music">${musicOn() ? '🔇 اقفل موسيقى الخلفية' : '🎵 شغّل موسيقى الخلفية'}</button>
     <button class="btn danger" data-a="restart">بدء تحدٍ جديد (تصفير الستريك)</button>
     <button class="btn" data-a="resetbest">تصفير أفضل ستريك</button>
     <a class="btn ghost" href="#home" data-a="home">الصفحة الرئيسية</a></div>
@@ -267,6 +269,7 @@ function menu() {
     const a = b.dataset.a; m.close();
     if (a === 'fs') toggleFull();
     if (a === 'mode') chooseMode();
+    if (a === 'music') { setMusicOn(!musicOn()); drawDock(); }
     if (a === 'restart' && await confirmBox('بدء تحدٍ جديد من صفر؟')) restart();
     if (a === 'resetbest' && await confirmBox('تصفير أفضل ستريك؟', { danger: true })) { best = 0; await db.setMeta(M().bestKey, 0); draw(); }
   };

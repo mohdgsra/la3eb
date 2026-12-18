@@ -1,16 +1,17 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate } from './util.js?v=202612182050';
-import * as db from './db.js?v=202612182050';
-import * as G from './game.js?v=202612182050';
-import * as wd from './wikidata.js?v=202612182050';
-import * as repo from './repo.js?v=202612182050';
-import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612182050';
-import { mountSolo, unmountSolo } from './solo.js?v=202612182050';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612182050';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612182050';
+import { esc, toast, fmtDate } from './util.js?v=202612182355';
+import * as db from './db.js?v=202612182355';
+import * as G from './game.js?v=202612182355';
+import * as wd from './wikidata.js?v=202612182355';
+import * as repo from './repo.js?v=202612182355';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612182355';
+import { mountSolo, unmountSolo } from './solo.js?v=202612182355';
+import { mountJoin, unmountJoin } from './join.js?v=202612182355';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612182355';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612182355';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612182050';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612182355';
 
 let game = null;
 const ctx = {
@@ -26,13 +27,14 @@ const view = document.getElementById('view');
 async function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   const [page, arg] = h.split('/');
-  unmountGame(); unmountSolo(); stopConfetti(); document.getElementById('modal-root').innerHTML = '';
-  document.body.classList.toggle('fit', ['home', 'setup', 'settings', 'game', 'results', 'solo'].includes(page));
+  unmountGame(); unmountSolo(); unmountJoin(); stopConfetti(); document.getElementById('modal-root').innerHTML = '';
+  document.body.classList.toggle('fit', ['home', 'setup', 'settings', 'game', 'results', 'solo', 'join'].includes(page));
   document.body.classList.remove('no-tabs');
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === (page === 'player' ? 'search' : ['game', 'results', 'setup', 'solo'].includes(page) ? 'home' : page)));
   window.scrollTo(0, 0);
   if (page === 'game') return mountGame(view, ctx);
   if (page === 'solo') return mountSolo(view, arg);
+  if (page === 'join') return mountJoin(view, arg);
   if (page === 'results') return mountResults(view, ctx);
   if (page === 'search') return mountSearch(view, ctx);
   if (page === 'player' && arg) return mountProfile(view, ctx, arg);
@@ -72,10 +74,11 @@ async function mountHome() {
     </div>`).join('')}</div>
   <div class="home-opts">
     <a class="opt" href="#setup/mode"><small>نمط اللعب</small><b data-fit="9">${esc(G.MODES[setup.mode]?.short || '')}${setup.mode === 'classic' && setup.randomClubs ? ' · 🎲' : ''}</b></a>
-    <a class="opt" href="#setup/rounds"><small>عدد الجولات</small><b data-fit="9">${setup.rounds}</b></a>
+    <a class="opt" href="#setup/rounds"><small>طول الجمعة</small><b data-fit="9">${esc(lengthName(setup.rounds))}</b></a>
     <a class="opt" href="#setup/rounds"><small>النقاط</small><b data-fit="8">${esc(scoreText(setup.scoring))}</b></a>
   </div>
-  <div class="start-row"><button class="btn primary start" id="start">ابدأ اللعبة</button><a class="btn start solo-btn" href="#solo/choose">👤 لعب فردي</a></div></div>`;
+  <div class="start-row"><button class="btn primary start" id="start">ابدأ اللعبة</button><a class="btn start solo-btn" href="#solo/choose">👤 لعب فردي</a></div>
+  <a class="join-link" href="#join">📱 عندك رمز غرفة؟ ادخل كمتسابق من جوالك</a></div>`;
   fitText(view);
 
   view.querySelectorAll('[data-av]').forEach(inp => inp.onchange = async () => {
@@ -98,14 +101,16 @@ async function mountHome() {
   };
 }
 
+const LENGTHS = [{ n: 5, name: 'قصيرة' }, { n: 10, name: 'الأنسب' }, { n: 15, name: 'طويلة' }];
+const lengthName = n => { const l = LENGTHS.find(x => x.n === n); return l ? `${l.name} · ${n}` : `${n} جولة`; };
 // game settings on their own page (no scrolling): mode · rounds and points
 async function mountSetup(tab) {
   const setup = await loadSetup();
   const save = () => db.setMeta('setup', setup);
-  const custom = ![5, 10, 15, 20].includes(setup.rounds);
+  const custom = ![5, 10, 15].includes(setup.rounds);
   const body = tab === 'rounds' ? `
     <div class="set-box"><h3>اختيار الأندية (اللعبة الأصلية)</h3><div class="rounds-chips" style="grid-template-columns:1fr 1fr"><button class="chip ${!setup.randomClubs ? 'on' : ''}" data-rc="0">كل متسابق يختار</button><button class="chip ${setup.randomClubs ? 'on' : ''}" data-rc="1">🎲 عشوائي</button></div></div>
-    <div class="set-box"><h3>عدد الجولات</h3><div class="rounds-chips">${[5, 10, 15, 20].map(n => `<button class="chip ${setup.rounds === n ? 'on' : ''}" data-r="${n}">${n}</button>`).join('')}<button class="chip ${custom ? 'on' : ''}" data-r="c">آخر</button></div>
+    <div class="set-box"><h3>طول الجمعة</h3><div class="rounds-chips len-chips">${LENGTHS.map(l => `<button class="chip ${setup.rounds === l.n ? 'on' : ''}" data-r="${l.n}"><b>${l.name}</b><small>${l.n} جولات</small></button>`).join('')}<button class="chip ${custom ? 'on' : ''}" data-r="c"><b>عدد آخر</b><small>${custom ? setup.rounds + ' جولة' : 'اختر الرقم'}</small></button></div>
       <input type="number" id="r-custom" min="1" max="100" value="${custom ? setup.rounds : 12}" style="margin-top:8px;${custom ? '' : 'display:none'}" inputmode="numeric" aria-label="عدد الجولات"></div>
     <div class="set-box"><h3>نظام النقاط</h3><div class="score-grid">
       <div><label for="s-perClub">لكل نادٍ صحيح (الأصلية)</label><input type="number" id="s-perClub" value="${setup.scoring.perClub}" inputmode="numeric"></div>
