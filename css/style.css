@@ -420,7 +420,7 @@ img.logo{background:radial-gradient(circle at 50% 40%,#ffffff,#dfe8dc);border-ra
 @media (max-width:560px){
   .dock .in{flex-wrap:wrap;row-gap:4px}
   .dock .hint{flex:1 1 100%;order:-1;justify-content:center;text-align:center;max-height:clamp(30px,5.4vh,44px)}
-  .dock .in .btn:not(#g-menu){flex:1}
+  .dock .in .btn:not(#g-menu):not(#g-fs){flex:1}
 }
 .slot{container-type:inline-size}
 @container (max-width:118px){.slot .by .w{display:none}}
