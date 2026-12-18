@@ -2,7 +2,7 @@
 // Sources: Wikidata (career, appearances, identity), Wikipedia (club crests, articles),
 // Wikimedia Commons (player photos, flags). All are free public APIs with CORS, no keys.
 
-import { norm, hasArabic } from './util.js?v=202612181519';
+import { norm, hasArabic } from './util.js?v=202612181623';
 
 const WDQS = 'https://query.wikidata.org/sparql';
 const WDAPI = 'https://www.wikidata.org/w/api.php';
@@ -391,4 +391,18 @@ export async function clubPlayers(clubId, limit = 400) {
 export function searchKeys(p) {
   return [p.nameAr, p.nameEn, ...(p.aliasesAr || []), ...(p.aliasesEn || []), ...(p.aliasesOther || []), ...(p.customAliases || [])]
     .filter(Boolean).map(norm);
+}
+
+
+// Famous players with official first-team appearances (P1350 > 0) for at least
+// three of the given clubs — one query, used to pick random club trios that
+// always have a real answer.
+export async function trioIndex(clubIds, minFame = 30) {
+  const rows = await sparql(`SELECT ?p (GROUP_CONCAT(DISTINCT ?c) AS ?cs) (SAMPLE(?sl) AS ?f) WHERE {
+    VALUES ?c { ${clubIds.map(id => 'wd:' + id).join(' ')} }
+    ?p p:P54 ?st . ?st ps:P54 ?c ; pq:P1350 ?a . FILTER(?a > 0)
+    ?p wikibase:sitelinks ?sl . FILTER(?sl >= ${minFame})
+  } GROUP BY ?p HAVING(COUNT(DISTINCT ?c) >= 3)`);
+  const q = u => (u || '').split('/').pop();
+  return rows.map(r => ({ p: q(r.p?.value), cs: (r.cs?.value || '').split(' ').map(q).filter(Boolean), f: +(r.f?.value || 0) })).filter(x => x.p && x.cs.length >= 3);
 }

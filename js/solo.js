@@ -1,12 +1,12 @@
 // Solo challenge: three random clubs, name a player who played for all three.
 // Every correct answer adds to the streak; a wrong answer ends the run.
-import { esc, toast } from './util.js?v=202612181519';
-import * as repo from './repo.js?v=202612181519';
-import * as db from './db.js?v=202612181519';
-import { PRESET_CLUBS } from './clubs.js?v=202612181519';
-import { pickPlayer } from './ui-pickers.js?v=202612181519';
-import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612181519';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612181519';
+import { esc, toast } from './util.js?v=202612181623';
+import * as repo from './repo.js?v=202612181623';
+import * as db from './db.js?v=202612181623';
+import { PRESET_CLUBS } from './clubs.js?v=202612181623';
+import { pickPlayer } from './ui-pickers.js?v=202612181623';
+import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612181623';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612181623';
 
 const SKIPS = 3;            // «تغيير الأندية» per run
 let run = null, best = 0, busy = false;
@@ -33,7 +33,7 @@ async function nextQuestion(skip = false) {
     const t = await repo.randomTrio({ usedClubs: new Set(run.history.slice(-4).flatMap(h => h.clubs)), usedCombos: new Set(run.combos) });
     const full = await repo.getClubs(t.ids);
     run.q = { clubs: t.ids.map(id => { const c = full.get(id) || PRESET_CLUBS.find(x => x.id === id); return { id: c.id, ar: c.ar, en: c.en, logo: c.customLogo || c.logo || '' }; }),
-      example: t.example, answer: null, checks: null, state: 'ask' };
+      example: t.example, answers: t.answers, answer: null, checks: null, state: 'ask' };
     run.combos.push([...t.ids].sort().join());
     save();
   } catch (e) { toast('تعذّر اختيار الأندية — تأكد من الاتصال', 'bad'); }
@@ -76,6 +76,10 @@ async function win() {
 
 async function lose() {
   const q = run.q; q.state = 'lost';
+  // show a real correct answer (name + photo) for the three clubs
+  const ids = (q.answers || []).filter(id => id !== q.answer?.id);
+  const exId = ids.length ? ids[Math.floor(Math.random() * ids.length)] : q.example?.id;
+  if (exId && !q.example?.nameAr) { try { const p = await repo.getPlayer(exId); q.example = { id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '' }; } catch { q.example = null; } }
   const final = run.streak;
   await db.setMeta('soloHistory', [{ at: new Date().toISOString(), streak: final }, ...((await db.getMeta('soloHistory')) || [])].slice(0, 50));
   save(); sfx('no'); draw();
@@ -118,7 +122,7 @@ function draw(animateClubs = false) {
 function exampleHTML(q) {
   if (q.state === 'lost') {
     return `<div class="solo-end"><b data-fit="11">انتهى الستريك عند ${run.streak}${run.streak === best && best > 0 ? ' — رقمك القياسي 🏆' : ''}</b>
-      ${q.example ? `<span class="ex">${playerImg(q.example.image, q.example.nameAr)}<span><small>من الإجابات الصحيحة</small><b data-fit="10">${esc(q.example.nameAr || q.example.nameEn)}</b></span></span>` : ''}</div>`;
+      ${q.example?.nameAr || q.example?.nameEn ? `<span class="ex">${playerImg(q.example.image, q.example.nameAr)}<span><small>من الإجابات الصحيحة</small><b data-fit="10">${esc(q.example.nameAr || q.example.nameEn)}</b></span></span>` : ''}</div>`;
   }
   return `<div class="solo-end ok"><b data-fit="11">🔥 ستريك ${run.streak}${run.streak === best && best > 1 ? ' — رقم قياسي جديد!' : ''}</b></div>`;
 }

@@ -1,10 +1,10 @@
 // Smart memory: database first, internet second, then save what was verified.
-import * as db from './db.js?v=202612181519';
-import * as wd from './wikidata.js?v=202612181519';
-import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181519';
+import * as db from './db.js?v=202612181623';
+import * as wd from './wikidata.js?v=202612181623';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181623';
 const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
 const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
-import { matchScore, norm } from './util.js?v=202612181519';
+import { matchScore, norm } from './util.js?v=202612181623';
 
 const STALE_DAYS = 30;
 const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > STALE_DAYS;
@@ -178,24 +178,40 @@ export async function randomPool(kind) {
 export function normName(s) { return norm(s); }
 
 
-// Three random famous clubs that one real player played for (verified official
-// appearances), so there is always at least one correct answer. Falls back to
-// three random clubs only if no such player can be found (e.g. offline).
+// Index of famous players who played (official first-team games) for 3+ of the
+// preset clubs. Fetched once with a single query and kept for 14 days, so
+// choosing random clubs is instant.
+let trioIdx = null, trioLoading = null;
+export async function loadTrioIndex() {
+  if (trioIdx?.length) return trioIdx;
+  const at = await db.getMeta('trioIndex_at');
+  const saved = await db.getMeta('trioIndex');
+  if (saved?.length && at && (Date.now() - new Date(at)) / 864e5 < 14) return (trioIdx = saved);
+  if (!wd.isOnline()) return (trioIdx = saved || []);
+  trioLoading = trioLoading || wd.trioIndex(PRESET_CLUBS.map(c => c.id)).then(async list => {
+    if (list.length) { await db.setMeta('trioIndex', list); await db.setMeta('trioIndex_at', new Date().toISOString()); }
+    return list;
+  }).catch(() => saved || []).finally(() => { trioLoading = null; });
+  return (trioIdx = await trioLoading);
+}
+
+// Three random famous clubs that at least one real player played for
+// (verified official appearances), so there is always a correct answer.
 export async function randomTrio({ usedClubs = new Set(), usedCombos = new Set() } = {}) {
   const { shuffle } = await import('./util.js');
-  const presetIds = new Set(PRESET_CLUBS.map(c => c.id));
-  const pool = shuffle(await randomPool('all').catch(() => [])).slice(0, 30);
-  const local = shuffle(await localPlayers().catch(() => [])).slice(0, 30).map(p => p.id);
-  for (const id of [...pool, ...local]) {
-    try {
-      const p = await getPlayer(id);
-      let clubs = [...new Set((p.career || []).filter(t => t.kind === 'club' && t.status === 'verified' && presetIds.has(t.teamId)).map(t => t.teamId))];
-      if (clubs.length < 3) continue;
-      const fresh = clubs.filter(c => !usedClubs.has(c));
-      clubs = shuffle(fresh.length >= 3 ? fresh : clubs).slice(0, 3);
-      if (usedCombos.has([...clubs].sort().join())) continue;
-      return { ids: clubs, example: { id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '' } };
-    } catch (e) { if (e.offline) break; }
+  const idx = await loadTrioIndex();
+  if (idx.length) {
+    // favour well-known players (more Wikipedia languages) so the clubs make sense together
+    const famous = idx.filter(x => x.f >= 45);
+    const pool = shuffle(famous.length > 50 ? famous : idx);
+    for (const e of pool.slice(0, 200)) {
+      const fresh = e.cs.filter(c => !usedClubs.has(c));
+      const ids = shuffle(fresh.length >= 3 ? fresh : e.cs).slice(0, 3);
+      if (usedCombos.has([...ids].sort().join())) continue;
+      const answers = idx.filter(x => ids.every(c => x.cs.includes(c))).map(x => x.p);
+      return { ids, example: { id: e.p }, answers };
+    }
   }
-  return { ids: shuffle(PRESET_CLUBS.filter(c => !usedClubs.has(c.id))).slice(0, 3).map(c => c.id), example: null };
+  // fallback (no index, e.g. offline the first time): three random clubs
+  return { ids: shuffle(PRESET_CLUBS.filter(c => !usedClubs.has(c.id))).slice(0, 3).map(c => c.id), example: null, answers: [] };
 }
