@@ -16,6 +16,11 @@ jobs:
         with: { node-version: 22 }
       - name: collect players from Wikidata
         run: node tools/build-db.mjs
+      - name: make the small phone version + photos
+        run: |
+          python3 tools/compact-db.py data/db data/db2
+          node tools/fill-photos.mjs data/db2
+          rm -rf data/db && mv data/db2 data/db
       - name: save the database to the site
         if: always()
         run: |

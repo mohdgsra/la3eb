@@ -1,0 +1,22 @@
+name: fill player photos
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tools/fill-photos.mjs', 'tools/photos-trigger.txt']
+permissions:
+  contents: write
+concurrency: { group: build-db, cancel-in-progress: false }
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/fill-photos.mjs data/db
+      - name: save
+        run: |
+          git config user.name "la3eb-bot"; git config user.email "la3eb-bot@users.noreply.github.com"
+          git add -A data/db; git commit -m "player photos $(date -u +%F)" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin main && break; sleep 10; done

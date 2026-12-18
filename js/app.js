@@ -1,16 +1,16 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate } from './util.js?v=202612181858';
-import * as db from './db.js?v=202612181858';
-import * as G from './game.js?v=202612181858';
-import * as wd from './wikidata.js?v=202612181858';
-import * as repo from './repo.js?v=202612181858';
-import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612181858';
-import { mountSolo, unmountSolo } from './solo.js?v=202612181858';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612181858';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612181858';
+import { esc, toast, fmtDate } from './util.js?v=202612181949';
+import * as db from './db.js?v=202612181949';
+import * as G from './game.js?v=202612181949';
+import * as wd from './wikidata.js?v=202612181949';
+import * as repo from './repo.js?v=202612181949';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612181949';
+import { mountSolo, unmountSolo } from './solo.js?v=202612181949';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612181949';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612181949';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612181858';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612181949';
 
 let game = null;
 const ctx = {
@@ -215,7 +215,7 @@ async function mountSettings(tab) {
   $('#netlog-b') && ($('#netlog-b').onclick = () => modal({ title: 'آخر أخطاء الاتصال', body: `<div class="code">${esc(wd.netLog.map(x => x.at.slice(11, 19) + ' ' + x.error + ' ' + x.url).join('\n'))}</div>` }));
   // data tab
   $('#db-reload') && ($('#db-reload').onclick = async e => {
-    const b = e.currentTarget; b.disabled = true; await db.setMeta('bundleVersion', null);
+    const b = e.currentTarget; b.disabled = true; await db.setMeta('bundleData', null); await db.setMeta('bundleVersion', null); repo.resetBundle();
     const ix = await repo.loadBundledDB((d, n) => { b.textContent = `جاري التحميل ${d} / ${n}`; });
     toast(ix ? `تم: ${ix.count} لاعب` : 'القاعدة غير متاحة الآن', ix ? 'good' : 'bad'); mountSettings('data');
   });

@@ -1,10 +1,10 @@
 // Smart memory: database first, internet second, then save what was verified.
-import * as db from './db.js?v=202612181858';
-import * as wd from './wikidata.js?v=202612181858';
-import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181858';
+import * as db from './db.js?v=202612181949';
+import * as wd from './wikidata.js?v=202612181949';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181949';
 const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
 const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
-import { matchScore, norm } from './util.js?v=202612181858';
+import { matchScore, norm } from './util.js?v=202612181949';
 
 const STALE_DAYS = 30;
 const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > (p.bundled ? 120 : STALE_DAYS);
@@ -23,6 +23,10 @@ export function playerKeys(p) { return wd.searchKeys(p); }
 export async function getPlayer(id, { refresh = false } = {}) {
   let p = await db.get('players', id);
   if (p && !refresh && !isStale(p) && !p.partial) return p;
+  if (!refresh) {
+    const b = await bundledPlayer(id);
+    if (b && (!p || p.partial || (p.fetchedAt || '') < b.fetchedAt)) { const saved = await db.savePlayer(b, 'bundle'); cacheSet(saved); return saved; }
+  }
   if (!wd.isOnline() && p) return p;
   try {
     const fresh = await wd.fetchPlayer(id);
@@ -57,8 +61,11 @@ export async function searchPlayersLocal(q, limit = 12) {
   const savedIds = new Set(list.map(p => p.id));
   const fam = (await famousIndex()).filter(x => !savedIds.has(x.id))
     .map(x => ({ x, s: matchScore(q, [x.nameAr, x.nameEn]) })).filter(r => r.s >= 60).sort((a, b) => b.s - a.s).slice(0, 8).map(r => ({ ...r.x, saved: false, famous: true }));
-  return [...list.map(p => ({ p, s: matchScore(q, [p.nameAr, p.nameEn, ...(p.aliasesAr || []), ...(p.aliasesEn || []), ...(p.aliasesOther || []), ...(p.customAliases || [])]) }))
-    .filter(x => x.s >= 55).sort((a, b) => b.s - a.s).slice(0, limit).map(x => toCard(x.p)), ...fam].slice(0, limit + 6);
+  const mine = list.map(p => ({ p, s: matchScore(q, [p.nameAr, p.nameEn, ...(p.aliasesAr || []), ...(p.aliasesEn || []), ...(p.aliasesOther || []), ...(p.customAliases || [])]) }))
+    .filter(x => x.s >= 55).sort((a, b) => b.s - a.s || (b.p.fame || 0) - (a.p.fame || 0)).slice(0, limit).map(x => toCard(x.p));
+  const fromBundle = mine.length < limit ? await bundleSearch(q, limit - mine.length, savedIds) : [];
+  const famF = fam.filter(x => !fromBundle.some(y => y.id === x.id));
+  return [...mine, ...fromBundle, ...famF].slice(0, limit + 6);
 }
 
 export function toCard(p) {
@@ -162,6 +169,11 @@ async function ensureClubLogos(p) {
 
 // Pool of players for automatic modes
 export async function randomPool(kind) {
+  const bd = await bundle();
+  if (bd) {
+    const ids = bd.list.filter(r => r.f >= 40 && r.c.filter(c => c[1] === 0 && c[2].some(x => x[5] === 1)).length >= 2 && (kind !== 'legends' || r.x || !r.c.some(c => c[1] === 0 && c[2].some(x => !x[1])))).map(r => r.i);
+    if (ids.length > 50) return ids;
+  }
   const key = 'pool_' + kind;
   let ids = await db.getMeta(key);
   const fresh = await db.getMeta(key + '_at');
@@ -183,25 +195,88 @@ export function normName(s) { return norm(s); }
 // preset clubs. Fetched once with a single query and kept for 14 days, so
 // choosing random clubs is instant.
 // ---------- bundled player database (data/db, built from Wikidata on GitHub) ----------
-let bundleLoading = null;
+// Kept compact (one record per player) and expanded to the normal player object only when used.
+let B = null, bundleLoading = null;
+const ST = ['no_appearance', 'verified', 'uncertain'], KD = ['club', 'youth', 'national'];
+
+async function bundle() {
+  if (B) return B;
+  const data = await db.getMeta('bundleData');
+  if (!data?.players?.length) return null;
+  B = { version: data.version, clubs: data.clubs, list: data.players, map: new Map(data.players.map(r => [r.i, r])) };
+  return B;
+}
+export function resetBundle() { B = null; searchKeys = null; trioIdx = null; }
+export async function bundleInfo() { const b = await bundle(); return b ? { version: b.version, count: b.list.length } : null; }
+
 export async function loadBundledDB(onProgress) {
   if (bundleLoading) return bundleLoading;
   bundleLoading = (async () => {
     const r = await fetch('data/db/index.json', { cache: 'no-cache' });
-    if (!r.ok) return null;
+    if (!r.ok) return bundleInfo();
     const ix = await r.json();
-    if (await db.getMeta('bundleVersion') === ix.version) return ix;
-    let done = 0;
-    for (const f of ix.shards) {
-      const list = await (await fetch(`data/db/${f}?v=${encodeURIComponent(ix.version)}`)).json();
-      await db.putManyPlayers(list);
-      done += list.length; onProgress?.(done, ix.count);
-    }
-    await db.setMeta('bundleVersion', ix.version); await db.setMeta('bundleCount', ix.count);
-    invalidate(); trioIdx = null;
-    return ix;
+    if (ix.format !== 2) return bundleInfo();
+    const have = await bundle();
+    if (have && have.version === ix.version) return { version: ix.version, count: have.list.length };
+    const q = '?v=' + encodeURIComponent(ix.version);
+    const clubs = await (await fetch('data/db/clubs.json' + q)).json();
+    const players = [];
+    for (const f of ix.shards) { players.push(...await (await fetch(`data/db/${f}${q}`)).json()); onProgress?.(players.length, ix.count); }
+    await db.setMeta('bundleData', { version: ix.version, clubs, players });
+    await db.setMeta('bundleVersion', ix.version); await db.setMeta('bundleCount', players.length);
+    B = null; searchKeys = null; trioIdx = null;
+    return { version: ix.version, count: players.length };
   })().catch(e => { console.warn('bundled db', e); return null; }).finally(() => { bundleLoading = null; });
   return bundleLoading;
+}
+
+function expand(r, b) {
+  const wdSrc = { url: `https://www.wikidata.org/wiki/${r.i}#P54`, label: 'Wikidata – member of sports team (P54)' };
+  const team = ([id, kind, st]) => {
+    const nm = b.clubs[id] || ['', ''];
+    const stints = st.map(x => ({ start: x[0], end: x[1], apps: x[2], goals: x[3], loan: !!x[4], status: ST[x[5]], sources: [wdSrc] }));
+    const t = { teamId: id, nameAr: nm[0], nameEn: nm[1], kind: KD[kind], stints };
+    t.start = stints[0]?.start || '';
+    t.end = stints.some(x => !x.end) ? '' : stints.map(x => x.end).sort().pop() || '';
+    const known = stints.filter(x => x.apps != null);
+    t.apps = known.length ? known.reduce((a, x) => a + x.apps, 0) : null;
+    t.goals = stints.some(x => x.goals != null) ? stints.reduce((a, x) => a + (x.goals || 0), 0) : null;
+    t.loan = stints.length > 0 && stints.every(x => x.loan); t.anyLoan = stints.some(x => x.loan);
+    t.status = stints.some(x => x.status === 'verified') ? 'verified' : stints.some(x => x.status === 'uncertain') ? 'uncertain' : 'no_appearance';
+    t.seniorAppearance = t.status === 'verified' ? true : t.status === 'no_appearance' ? false : null;
+    t.sources = [wdSrc]; t.independentSources = 0;
+    return t;
+  };
+  const ar = /[\u0600-\u06FF]/;
+  const img = !r.m ? null : r.m[0] === '!' ? { file: '', url: r.m.slice(1), page: r.w ? 'https://en.wikipedia.org/wiki/' + r.w : '', source: 'Wikipedia' }
+    : { file: r.m, url: wd.commonsThumb(r.m, 500), page: wd.commonsPage(r.m), source: 'Wikimedia Commons' };
+  const career = r.c.map(team), international = (r.t || []).map(team);
+  const p = { id: r.i, nameAr: r.a, nameEn: r.e, aliasesAr: (r.k || []).filter(x => ar.test(x)), aliasesEn: (r.k || []).filter(x => !ar.test(x)), aliasesOther: [],
+    descAr: r.s || '', isFootballer: true, dob: r.b || '', dod: r.x || '', nationalities: (r.n || []).map(n => ({ id: '', ar: n[0], en: '', flag: n[1] ? wd.commonsThumb(n[1], 60) : '' })),
+    positions: [], awards: [], image: img, links: { wikidata: `https://www.wikidata.org/wiki/${r.i}`, ...(r.w ? { wikiEn: 'https://en.wikipedia.org/wiki/' + r.w } : {}), ...(r.wa ? { wikiAr: 'https://ar.wikipedia.org/wiki/' + r.wa } : {}) },
+    career, international, fame: r.f, bundled: true, fetchedAt: b.version, verifiedAt: b.version, source: 'wikidata' };
+  const open = career.filter(t => t.kind === 'club' && !t.end && t.status !== 'no_appearance');
+  p.currentClub = open.length ? { id: open[open.length - 1].teamId, ar: open[open.length - 1].nameAr || open[open.length - 1].nameEn } : null;
+  const last = career.filter(t => t.kind === 'club' && t.status === 'verified').sort((x, y) => (x.end || '9') < (y.end || '9') ? 1 : -1)[0];
+  p.lastClub = p.currentClub || (last ? { id: last.teamId, ar: last.nameAr || last.nameEn } : null);
+  p.retired = !!p.dod || !open.length;
+  return p;
+}
+async function bundledPlayer(id) { const b = await bundle(); const r = b?.map.get(id); return r ? expand(r, b) : null; }
+
+// search inside the bundled database (names + aliases, Arabic or English)
+let searchKeys = null;
+async function bundleSearch(q, limit, skip) {
+  const b = await bundle(); if (!b) return [];
+  if (!searchKeys) searchKeys = b.list.map(r => { const names = [r.a, r.e, ...(r.k || [])].filter(Boolean); return { r, names, hay: names.map(norm).join(' | ') }; });
+  const nq = norm(q); if (nq.length < 2) return [];
+  const probe = nq.slice(0, Math.min(3, nq.length));
+  const hits = [];
+  for (const k of searchKeys) {
+    if (skip.has(k.r.i) || !k.hay.includes(probe)) continue;
+    const s = matchScore(q, k.names); if (s >= 55) hits.push({ k, s });
+  }
+  return hits.sort((x, y) => y.s - x.s || y.k.r.f - x.k.r.f).slice(0, limit).map(({ k }) => toCard(expand(k.r, b)));
 }
 
 // index of players who played (verified) for 3+ of the preset clubs — built from the saved database
@@ -220,8 +295,13 @@ export async function loadTrioIndex() {
   if (trioIdx?.length) return trioIdx;
   const preset = new Set(PRESET_CLUBS.map(c => c.id));
   const clean = list => (list || []).map(e => ({ ...e, cs: e.cs.filter(c => preset.has(c)) })).filter(e => e.cs.length >= 3);
-  if (await db.getMeta('bundleVersion')) {
-    const local = localTrioIndex(await localPlayers());
+  const bd = await bundle();
+  if (bd) {
+    const local = [];
+    for (const r of bd.list) {
+      const cs = [...new Set(r.c.filter(c => c[1] === 0 && c[2].some(x => x[5] === 1) && preset.has(c[0])).map(c => c[0]))];
+      if (cs.length >= 3) local.push({ p: r.i, cs, f: r.f });
+    }
     if (local.length > 50) return (trioIdx = local);
   }
   const at = await db.getMeta('trioIndex_at');
@@ -283,7 +363,10 @@ export async function trioAnswers(clubIds, { exclude = [], limit = 3 } = {}) {
   if (!ids.length) return [];
   const out = [];
   for (const id of ids) { const p = await db.get('players', id); if (p) out.push({ id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '' }); }
-  const missing = ids.filter(id => !out.some(o => o.id === id));
+  let missing = ids.filter(id => !out.some(o => o.id === id));
+  const bd = await bundle();
+  if (bd) missing.forEach(id => { const r = bd.map.get(id); if (r) { const x = expand(r, bd); out.push({ id, nameAr: x.nameAr, nameEn: x.nameEn, image: x.image?.url || '' }); } });
+  missing = ids.filter(id => !out.some(o => o.id === id));
   if (missing.length && wd.isOnline()) {
     try { (await wd.playerSummaries(missing)).forEach(x => out.push({ id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, image: x.image || '' })); } catch {}
   }
