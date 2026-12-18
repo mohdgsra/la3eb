@@ -333,12 +333,12 @@ body.in-game main{padding-bottom:0}
 .ans.done{box-shadow:0 0 16px color-mix(in srgb,var(--c) 35%,transparent)}
 .ans.treble{border-color:var(--neon);box-shadow:0 0 22px #c8ff3c66}
 .ans .who{flex:0 0 auto;width:clamp(120px,40%,300px);min-height:0;display:flex;align-items:center;gap:clamp(5px,1vw,10px)}
-.ans .pimg{position:relative;flex:none;height:min(100%,clamp(36px,9vh,76px));aspect-ratio:1}
+.ans .pimg{position:relative;flex:none;height:min(100%,clamp(36px,12vh,120px));aspect-ratio:1}
 .ans .pimg img{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:top;border:2px solid var(--c);background:#0e2015}
 .ans .pimg .pts{position:absolute;bottom:-2px;inset-inline-end:-4px;background:#0a1a0a;border:2px solid var(--neon);color:var(--neon);border-radius:50%;width:clamp(18px,3.4vh,28px);height:clamp(18px,3.4vh,28px);display:grid;place-items:center;font-weight:900;font-size:clamp(10px,1.9vh,15px)}
 .ans .meta{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:center;line-height:1.25}
 .ans .meta small{flex:none;color:var(--c);font-weight:900;font-size:clamp(10px,1.8vh,14px);display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-.ans .meta b{flex:0 1 auto;min-height:0;font-size:clamp(13px,2.7vh,22px);font-weight:900;line-height:1.22;overflow-wrap:anywhere}
+.ans .meta b{flex:0 1 auto;min-height:0;font-size:clamp(13px,3.2vh,30px);font-weight:900;line-height:1.22;overflow-wrap:anywhere}
 .ans .tagT{background:var(--neon);color:#0b1a05;font-weight:900;font-size:clamp(9px,1.6vh,12px);padding:0 7px;border-radius:6px;box-shadow:0 0 10px var(--neon);animation:pop .4s;line-height:1.5}
 .ans .ready{background:#1a2f20;border:1px solid var(--c);color:var(--ink);font-weight:800;font-size:clamp(9px,1.5vh,11px);padding:0 6px;border-radius:6px;line-height:1.5;white-space:nowrap}
 .ans .cells{flex:1;min-width:0;display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:clamp(4px,.8vw,8px);align-items:stretch}
