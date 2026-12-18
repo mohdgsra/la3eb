@@ -1,13 +1,11 @@
-<!doctype html><meta charset="utf-8"><pre id="o">start v3
+<!doctype html><meta charset="utf-8"><pre id="o">start v4
 </pre><script>
 const log=t=>document.getElementById('o').textContent+=t+'\n';
 const topic='la3eb-v1-test-'+Math.random().toString(36).slice(2,8);
-const es=new EventSource('https://ntfy.sh/'+topic+'/sse');
-es.onmessage=e=>log('sse msg '+e.data.slice(0,100));
-es.onopen=()=>{log('sse open');
- setTimeout(()=>fetch('https://ntfy.sh/'+topic+'/publish?message=A_cors').then(r=>log('A cors '+r.status)).catch(e=>log('A err '+e)),800);
- setTimeout(()=>fetch('https://ntfy.sh/'+topic+'/publish?message=B_nocors',{mode:'no-cors'}).then(r=>log('B nocors ok')).catch(e=>log('B err '+e)),1600);
- setTimeout(()=>fetch('https://ntfy.sh/'+topic,{method:'POST',mode:'no-cors',body:'C_post_nocors'}).then(r=>log('C ok')).catch(e=>log('C err '+e)),2400);
- setTimeout(()=>{const i=new Image();i.onerror=()=>log('D img done');i.src='https://ntfy.sh/'+topic+'/publish?message=D_img'},3200);
+const ws=new WebSocket('wss://ntfy.sh/'+topic+'/ws');
+ws.onmessage=e=>log('ws '+e.data.slice(0,110));
+ws.onopen=()=>{log('ws open');
+ setTimeout(()=>fetch('https://ntfy.sh/'+topic,{method:'POST',mode:'no-cors',body:'C_post_nocors'}).then(r=>log('C sent')).catch(e=>log('C err '+e)),800);
+ setTimeout(()=>fetch('https://ntfy.sh/'+topic+'/publish?message=B_get_nocors',{mode:'no-cors'}).then(r=>log('B sent')).catch(e=>log('B err '+e)),1600);
 };
 </script>
