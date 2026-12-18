@@ -562,3 +562,9 @@ body.fit{position:fixed;inset:0;height:auto;padding-top:env(safe-area-inset-top)
 .solo-end .exs .ex{flex-direction:column;gap:3px;min-width:0}
 .solo-end .exs .ex img{width:clamp(34px,7vh,72px);height:clamp(34px,7vh,72px)}
 .solo-end .exs .ex b{font-size:clamp(12px,2vh,18px);text-align:center;width:100%;max-height:2.5em;line-height:1.2}
+/* solo: correct answers shown after a loss — compact chips, never cut */
+.solo-end{justify-content:space-evenly}
+.solo-end .exs{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+.solo-end .exs .ex{flex-direction:row;gap:6px;justify-content:center;background:#ffffff0d;border-radius:10px;padding:3px 6px}
+.solo-end .exs .ex img{width:clamp(30px,5vh,46px);height:clamp(30px,5vh,46px);flex:none;color:transparent;background:#1d2b1d}
+.solo-end .exs .ex b{text-align:start;width:auto;flex:1 1 auto;font-size:clamp(12px,1.9vh,17px)}
