@@ -1,5 +1,5 @@
 // Shared screen pieces: modal, images with safe fallbacks, sounds, confetti.
-import { esc, initials } from './util.js?v=202612181246';
+import { esc, initials } from './util.js?v=202612181247';
 
 export const SIL = c => 'data:image/svg+xml;utf8,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><circle cx="50" cy="36" r="20" fill="${c || '#5a7a64'}"/><path d="M12 108c2-28 18-42 38-42s36 14 38 42z" fill="${c || '#5a7a64'}"/></svg>`);
@@ -182,7 +182,10 @@ export function fitText(root = document) {
     el.style.fontSize = '';
     if (!el.clientWidth) return;
     let fs = parseFloat(getComputedStyle(el).fontSize); const min = +el.dataset.fit || 9; let n = 0;
-    while ((el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) && fs > min && n++ < 60) { fs -= .5; el.style.fontSize = fs + 'px'; }
+    // Arabic fonts (Cairo) draw taller than their line box, which adds a little "overflow" below
+    // even when the text fits; only a real extra line (≥ ~1 line) or real width overflow counts.
+    const over = () => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + fs * .7;
+    while (over() && fs > min && n++ < 60) { fs -= .5; el.style.fontSize = fs + 'px'; }
   });
 }
 // shrink an input's font so its whole value is visible
