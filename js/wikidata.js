@@ -2,7 +2,7 @@
 // Sources: Wikidata (career, appearances, identity), Wikipedia (club crests, articles),
 // Wikimedia Commons (player photos, flags). All are free public APIs with CORS, no keys.
 
-import { norm, hasArabic } from './util.js?v=202612181208';
+import { norm, hasArabic } from './util.js?v=202612181210';
 
 const WDQS = 'https://query.wikidata.org/sparql';
 const WDAPI = 'https://www.wikidata.org/w/api.php';
@@ -326,7 +326,7 @@ export async function clubSummaries(ids, onlyClubs = false) {
     const o = map.get(id);
     if (!o.league && (r.lgAr || r.lgEn)) o.league = r.lgAr || r.lgEn;
   }
-  const list = ids.filter(i => map.has(i)).map(i => map.get(i));
+  const list = ids.filter(i => map.has(i)).map(i => map.get(i)).filter(c => !onlyClubs || c.ar !== c.id);
   await resolveLogos(list);
   return list;
 }

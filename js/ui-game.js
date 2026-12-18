@@ -1,12 +1,12 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle } from './util.js?v=202612181208';
-import * as G from './game.js?v=202612181208';
-import * as repo from './repo.js?v=202612181208';
-import * as db from './db.js?v=202612181208';
-import { PRESET_CLUBS } from './clubs.js?v=202612181208';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181208';
-import { avatarSrc as avSrc } from './avatar.js?v=202612181208';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds } from './ui-common.js?v=202612181208';
+import { esc, toast, shuffle } from './util.js?v=202612181210';
+import * as G from './game.js?v=202612181210';
+import * as repo from './repo.js?v=202612181210';
+import * as db from './db.js?v=202612181210';
+import { PRESET_CLUBS } from './clubs.js?v=202612181210';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181210';
+import { avatarSrc as avSrc } from './avatar.js?v=202612181210';
+import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds } from './ui-common.js?v=202612181210';
 
 let ctx, game, lastTotals = null, busy = false;
 
