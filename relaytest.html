@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><pre id="o">start
+</pre><script>
+const log=t=>document.getElementById('o').textContent+=t+'\n';
+const topic='la3eb-v1-test-'+Math.random().toString(36).slice(2,8);
+const es=new EventSource('https://ntfy.sh/'+topic+'/sse');
+es.onopen=()=>{log('sse open');setTimeout(async()=>{try{const r=await fetch('https://ntfy.sh/'+topic,{method:'POST',body:JSON.stringify({a:1})});log('post '+r.status)}catch(e){log('post err '+e)}},1000)};
+es.onerror=e=>log('sse error '+es.readyState);
+es.onmessage=e=>log('sse msg '+e.data.slice(0,120));
+const ws=new WebSocket('wss://ntfy.sh/'+topic+'/ws');
+ws.onopen=()=>log('ws open');ws.onerror=()=>log('ws error');ws.onmessage=e=>log('ws msg '+e.data.slice(0,80));
+setTimeout(async()=>{try{const r=await fetch('https://ntfy.sh/'+topic+'/json?poll=1');log('poll '+r.status+' '+(await r.text()).slice(0,200))}catch(e){log('poll err '+e)}},6000);
+</script>
