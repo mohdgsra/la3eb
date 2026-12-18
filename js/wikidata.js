@@ -2,7 +2,7 @@
 // Sources: Wikidata (career, appearances, identity), Wikipedia (club crests, articles),
 // Wikimedia Commons (player photos, flags). All are free public APIs with CORS, no keys.
 
-import { norm, hasArabic } from './util.js?v=202612181710';
+import { norm, hasArabic } from './util.js?v=202612181713';
 
 const WDQS = 'https://query.wikidata.org/sparql';
 const WDAPI = 'https://www.wikidata.org/w/api.php';
@@ -395,14 +395,41 @@ export function searchKeys(p) {
 
 
 // Famous players with official first-team appearances (P1350 > 0) for at least
-// three of the given clubs — one query, used to pick random club trios that
-// always have a real answer.
+// three of the given clubs. Done in small batches of clubs (each answers in a few
+// seconds) as compact TSV, then combined here — one big query is too slow.
+async function sparqlTSV(q, timeout = 25000) {
+  const compact = q.replace(/\s+/g, ' ').replace(/ ?([{}(),;=]) ?/g, '$1').trim();
+  for (let i = 0; i < 2; i++) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const r = await fetch(WDQS + '?query=' + encodeURIComponent(compact), { signal: ctl.signal, headers: { Accept: 'text/tab-separated-values' } });
+      clearTimeout(t);
+      if (r.status === 429 || r.status >= 500) { await new Promise(s => setTimeout(s, 1500 * (i + 1))); continue; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return (await r.text()).split('\n').slice(1).filter(Boolean).map(l => l.split('\t'));
+    } catch (e) { clearTimeout(t); if (i) throw e; }
+  }
+  throw new Error('WDQS busy');
+}
 export async function trioIndex(clubIds, minFame = 30) {
-  const rows = await sparql(`SELECT ?p (GROUP_CONCAT(DISTINCT ?c) AS ?cs) (SAMPLE(?sl) AS ?f) WHERE {
-    VALUES ?c { ${clubIds.map(id => 'wd:' + id).join(' ')} }
-    ?p p:P54 ?st . ?st ps:P54 ?c ; pq:P1350 ?a . FILTER(?a > 0)
-    ?p wikibase:sitelinks ?sl . FILTER(?sl >= ${minFame})
-  } GROUP BY ?p HAVING(COUNT(DISTINCT ?c) >= 3)`);
-  const q = u => (u || '').split('/').pop();
-  return rows.map(r => ({ p: q(r.p?.value), cs: (r.cs?.value || '').split(' ').map(q).filter(Boolean), f: +(r.f?.value || 0) })).filter(x => x.p && x.cs.length >= 3);
+  const qid = v => (v || '').replace(/[<>]/g, '').split('/').pop();
+  const batches = []; for (let i = 0; i < clubIds.length; i += 8) batches.push(clubIds.slice(i, i + 8));
+  const pairs = new Map();   // player -> { cs:Set, f }
+  let ok = 0;
+  const run = async b => {
+    const rows = await sparqlTSV(`SELECT DISTINCT ?p ?c ?sl WHERE {
+      VALUES ?c { ${b.map(id => 'wd:' + id).join(' ')} }
+      ?st ps:P54 ?c ; pq:P1350 ?a . FILTER(?a > 0)
+      ?p p:P54 ?st . ?p wikibase:sitelinks ?sl . FILTER(?sl >= ${minFame}) }`);
+    for (const [p, c, sl] of rows) {
+      const id = qid(p); if (!id) continue;
+      const e = pairs.get(id) || { cs: new Set(), f: +((String(sl).match(/\d+/) || [0])[0]) };
+      e.cs.add(qid(c)); pairs.set(id, e);
+    }
+    ok++;
+  };
+  // three batches at a time
+  for (let i = 0; i < batches.length; i += 3) await Promise.all(batches.slice(i, i + 3).map(b => run(b).catch(() => {})));
+  if (!ok) throw new Error('index failed');
+  return [...pairs].filter(([, e]) => e.cs.size >= 3).map(([p, e]) => ({ p, cs: [...e.cs], f: e.f }));
 }
