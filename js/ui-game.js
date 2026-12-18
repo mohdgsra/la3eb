@@ -1,12 +1,12 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle } from './util.js?v=202612181719';
-import * as G from './game.js?v=202612181719';
-import * as repo from './repo.js?v=202612181719';
-import * as db from './db.js?v=202612181719';
-import { PRESET_CLUBS } from './clubs.js?v=202612181719';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181719';
-import { avatarSrc as avSrc } from './avatar.js?v=202612181719';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612181719';
+import { esc, toast, shuffle } from './util.js?v=202612181856';
+import * as G from './game.js?v=202612181856';
+import * as repo from './repo.js?v=202612181856';
+import * as db from './db.js?v=202612181856';
+import { PRESET_CLUBS } from './clubs.js?v=202612181856';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181856';
+import { avatarSrc as avSrc } from './avatar.js?v=202612181856';
+import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612181856';
 
 let ctx, game, lastTotals = null, busy = false;
 
@@ -19,7 +19,7 @@ export function mountGame(view, c) {
   view.innerHTML = `<div class="game" id="game"></div><div class="dock" id="dock"></div>`;
   preloadSounds();
   draw();
-  if (game.tiebreak && !game.tiebreak.done) tbRun(); else autoPrompt();
+  if (game.tiebreak && !game.tiebreak.done) { tbRun(); tbPrefetch(); } else autoPrompt();
 }
 export function unmountGame() { document.body.classList.remove('in-game'); stopSounds(); stopTBTimer(); document.querySelector('.paused')?.remove(); }
 
@@ -447,6 +447,7 @@ function startTB() {
   const f = G.finalOutcome(game);
   game.tiebreak = { comps: f.winners, wins: Object.fromEntries(f.winners.map(i => [i, 0])), qs: [], done: false };
   save(); sfx('round'); draw();
+  tbPrefetch();
 }
 
 function careerSteps(p) {
@@ -458,32 +459,80 @@ function careerSteps(p) {
   return out.sort((a, b) => (a.start || '9999') < (b.start || '9999') ? -1 : 1);
 }
 
+// a tie-break question is prepared in the background so "start" is instant
+let tbPrep = null, tbPrepUsed = '';
+function tbUsed() { const used = G.usedPlayerIds(game); (TB()?.qs || []).forEach(q => used.add(q.id)); return used; }
+function tbPrefetch() {
+  const used = tbUsed(); const key = [...used].sort().join();
+  if (tbPrep && tbPrepUsed === key) return tbPrep;
+  tbPrepUsed = key;
+  tbPrep = tbPick(used).catch(() => null);
+  return tbPrep;
+}
+async function tbPick(used) {
+  const tri = await Promise.race([repo.loadTrioIndex().catch(() => []), new Promise(r => setTimeout(() => r([]), 8000))]);
+  let pool = shuffle(tri.filter(x => !used.has(x.p) && x.f >= 45).map(x => x.p));
+  if (pool.length < 8) {
+    const fam = await repo.famousIndex().catch(() => []);
+    pool = pool.concat(shuffle(fam.filter(x => !used.has(x.id) && (x.clubs || []).length >= 4 && !pool.includes(x.id)).map(x => x.id)));
+  }
+  if (pool.length < 5) pool = pool.concat(shuffle((await repo.randomPool('all').catch(() => [])).filter(x => !used.has(x) && !pool.includes(x))));
+  let q = null, spare = null;
+  const tryOne = async id => {
+    const p = await Promise.race([repo.getPlayer(id), new Promise((_, j) => setTimeout(() => j(new Error('slow')), 15000))]);
+    const steps = careerSteps(p);
+    const make = () => ({ id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '', steps, shown: 0, revealed: false });
+    if (!spare && steps.length >= 3 && steps.length <= 12) spare = make();
+    if (steps.length >= 4 && steps.length <= 12) return make();
+    throw new Error('no');
+  };
+  // several players are checked at the same time, not one after another
+  for (let i = 0; i < Math.min(pool.length, 16) && !q; i += 4) {
+    q = await Promise.any(pool.slice(i, i + 4).map(tryOne)).catch(() => null);
+    if (!q && spare) break;
+  }
+  q = q || spare;
+  if (!q) return null;
+  const byId = await repo.getClubs([...new Set(q.steps.map(s => s.id))]).catch(() => new Map());
+  q.steps.forEach(s => { const c = byId.get(s.id); if (c) { s.ar = (c.ar && c.ar !== s.id ? c.ar : '') || s.ar; s.logo = c.logo || ''; } });
+  // warm the logo images so they appear immediately
+  q.steps.forEach(s => { if (s.logo) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = s.logo; } });
+  return q;
+}
+
+// the host picks the player himself (secretly, then shows the screen)
+async function tbHostQuestion() {
+  if (busy) return; stopTBTimer();
+  const p = await pickPlayer({ title: 'اختر لاعب كسر التعادل', hint: 'اختر اللاعب بدون ما يشوف المتسابقون الشاشة — تظهر مسيرته نادياً نادياً', used: tbUsed(), hideClubs: true });
+  if (!p) return;
+  const steps = careerSteps(p);
+  if (steps.length < 2) { toast('هذا اللاعب ليس له أندية موثّقة كافية — اختر لاعباً آخر', 'bad'); return; }
+  busy = true; drawTBDock('جاري تجهيز المسيرة…');
+  try {
+    const q = { id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '', steps: steps.slice(0, 12), shown: 0, revealed: false, host: true };
+    const byId = await Promise.race([repo.getClubs([...new Set(q.steps.map(s => s.id))]).catch(() => new Map()), new Promise(r => setTimeout(() => r(new Map()), 6000))]);
+    q.steps.forEach(s => { const c = byId.get(s.id); if (c) { s.ar = (c.ar && c.ar !== s.id ? c.ar : '') || s.ar; s.logo = c.logo || ''; } });
+    TB().qs.push(q); save();
+  } finally { busy = false; draw(); }
+  tbRun();
+}
+
 async function tbNewQuestion(replace = false) {
   if (busy) return; busy = true; stopTBTimer();
   const tb = TB();
   if (replace && curQ()) tb.qs.pop();
   drawTBDock('جاري اختيار لاعب…');
+  let q = null;
   try {
-    const used = G.usedPlayerIds(game); tb.qs.forEach(q => used.add(q.id));
-    const fam = await repo.famousIndex();
-    let pool = shuffle(fam.filter(x => !used.has(x.id) && (x.clubs || []).length >= 4).map(x => x.id));
-    if (pool.length < 5) pool = pool.concat(shuffle((await repo.randomPool('all')).filter(x => !used.has(x) && !pool.includes(x))));
-    let q = null, spare = null;
-    for (const id of pool.slice(0, 14)) {
-      try {
-        const p = await repo.getPlayer(id); const steps = careerSteps(p);
-        const make = () => ({ id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '', steps, shown: 0, revealed: false });
-        if (steps.length >= 4 && steps.length <= 12) { q = make(); break; }
-        if (!spare && steps.length >= 3 && steps.length <= 12) spare = make();
-      } catch (e) { if (e.offline) break; }
-    }
-    q = q || spare;
+    q = await tbPrefetch();
+    tbPrep = null;
+    if (q && tbUsed().has(q.id)) q = await tbPrefetch();
+    tbPrep = null;
     if (!q) { toast('تعذّر اختيار لاعب الآن — تأكد من الاتصال وحاول مرة أخرى', 'bad'); return; }
-    const byId = await repo.getClubs([...new Set(q.steps.map(s => s.id))]).catch(() => new Map());
-    q.steps.forEach(s => { const c = byId.get(s.id); if (c) { s.ar = (c.ar && c.ar !== s.id ? c.ar : '') || s.ar; s.logo = c.logo || ''; } });
     tb.qs.push(q); save();
   } finally { busy = false; draw(); }
   tbRun();
+  tbPrefetch(); // get the next one ready while this one plays
 }
 
 function tbRun() {
@@ -525,7 +574,7 @@ function drawTB() {
       <span class="wins" aria-label="${w} من 2">${[0, 1].map(k => `<i class="${k < w ? 'on' : ''}"></i>`).join('')}</span></div>`; }).join('')}</div>
     <div class="tb-player ${q?.revealed ? 'rev' : ''}">${q?.revealed
       ? `${playerImg(q.image, q.nameAr)}<div><small>اللاعب هو</small><b data-fit="12">${esc(q.nameAr || q.nameEn)}</b></div>`
-      : `<span class="mys">?</span><div><small>${q ? `مسيرته: ${q.steps.length} محطات` : 'اضغط «ابدأ السؤال»'}</small><b data-fit="12">من هو اللاعب؟</b></div>`}</div>
+      : `<span class="mys">?</span><div><small>${q ? `مسيرته: ${q.steps.length} محطات` : `السؤال ${n}: المقدم يختار لاعباً أو الكمبيوتر`}</small><b data-fit="12">من هو اللاعب؟</b></div>`}</div>
     <div class="tb-steps" style="--n:${q ? q.steps.length : 0}">${q ? q.steps.map((st, k) => stepHTML(st, k, q.revealed || k < q.shown)).join('') : ''}</div>`;
   layoutSteps(el.querySelector('.tb-steps'));
   drawTBDock();
@@ -547,7 +596,7 @@ function drawTBDock(msg) {
   const tb = TB(); const q = curQ();
   let hint, btns;
   if (msg) { hint = msg; btns = ''; }
-  else if (!q) { hint = tb.qs.length ? 'جاهزون للسؤال التالي؟' : 'تعادل! الآن سؤال كسر التعادل'; btns = `<button class="btn primary" id="tb-start">ابدأ السؤال ${tb.qs.length + 1}</button>`; }
+  else if (!q) { hint = tb.qs.length ? 'جاهزون للسؤال التالي؟' : 'تعادل! الآن سؤال كسر التعادل'; btns = `<button class="btn" id="tb-host">✍️ المقدم يختار</button><button class="btn primary" id="tb-start">🎲 الكمبيوتر يختار</button>`; }
   else if (!q.revealed) { hint = q.shown < q.steps.length ? `المحطة ${q.shown} من ${q.steps.length} — من يعرف اللاعب يقوله` : 'ظهرت المسيرة كاملة — من هو؟'; btns = `<button class="btn" id="tb-pause">${game.paused ? 'متابعة' : 'إيقاف'}</button><button class="btn primary" id="tb-reveal">كشف اللاعب</button>`; }
   else { hint = 'من عرف اللاعب أولاً؟'; btns = tb.comps.map(i => `<button class="btn tb-win" style="--c:${comp(i).color}" data-w="${i}"><span data-fit="9" data-fit-group="tbw">${esc(comp(i).name)}</span></button>`).join('') + `<button class="btn ghost" data-w="-1">لا أحد</button>`; }
   const deciding = q && q.revealed;
@@ -555,6 +604,7 @@ function drawTBDock(msg) {
   d.querySelector('#g-menu') && (d.querySelector('#g-menu').onclick = menu);
   d.querySelector('#g-fs') && (d.querySelector('#g-fs').onclick = toggleFull);
   d.querySelector('#tb-start') && (d.querySelector('#tb-start').onclick = () => tbNewQuestion());
+  d.querySelector('#tb-host') && (d.querySelector('#tb-host').onclick = () => tbHostQuestion());
   d.querySelector('#tb-pause') && (d.querySelector('#tb-pause').onclick = () => { game.paused = !game.paused; save(); drawTBDock(); });
   d.querySelector('#tb-reveal') && (d.querySelector('#tb-reveal').onclick = () => { stopTBTimer(); const q2 = curQ(); q2.revealed = true; game.paused = false; save(); sfx('yes'); draw(); });
   d.querySelectorAll('[data-w]').forEach(b => b.onclick = () => tbDecide(+b.dataset.w));

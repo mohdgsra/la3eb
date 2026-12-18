@@ -66,12 +66,6 @@ export const PRESET_CLUBS = [
   { id: 'Q189671', ar: 'بازل', en: 'FC Basel', country: 'سويسرا', league: 'الدوري السويسري' , crest: 'commons/c/c1/FC_Basel_crest.svg' },
   { id: 'Q16844931', ar: 'إنتر ميامي', en: 'Inter Miami', country: 'الولايات المتحدة', league: 'الدوري الأمريكي' , crest: 'en/5/5c/Inter_Miami_CF_logo.svg' },
   { id: 'Q204357', ar: 'لوس أنجلوس غالاكسي', en: 'LA Galaxy', country: 'الولايات المتحدة', league: 'الدوري الأمريكي' , crest: 'commons/a/ae/LA_Galaxy_logo_(2026).svg' },
-  { id: 'Q80955', ar: 'سانتوس', en: 'Santos', country: 'البرازيل', league: 'الدوري البرازيلي' , crest: 'commons/0/0e/Santos_Futebol_Clube_logo_(with_stars_and_crown).png' },
-  { id: 'Q17479', ar: 'فلامنغو', en: 'Flamengo', country: 'البرازيل', league: 'الدوري البرازيلي' , crest: 'commons/9/96/Clube_de_Regatas_do_Flamengo_logo.svg' },
-  { id: 'Q170703', ar: 'بوكا جونيورز', en: 'Boca Juniors', country: 'الأرجنتين', league: 'الدوري الأرجنتيني' , crest: 'commons/e/e3/Boca_Juniors_logo18.svg' },
-  { id: 'Q15799', ar: 'ريفر بليت', en: 'River Plate', country: 'الأرجنتين', league: 'الدوري الأرجنتيني' , crest: 'commons/4/43/Club_Atlético_River_Plate_logo.svg' },
-  { id: 'Q223566', ar: 'الأهلي المصري', en: 'Al Ahly', country: 'مصر', league: 'الدوري المصري' , crest: 'en/7/70/Al_Ahly_SC_logo.svg' },
-  { id: 'Q286504', ar: 'الزمالك', en: 'Zamalek', country: 'مصر', league: 'الدوري المصري' , crest: 'en/e/ef/Zamalek_SC_logo.svg' },
 ];
 
 // Crest file on Wikipedia/Wikimedia Commons, checked 2026-12-18 (infobox crest of each club's article).

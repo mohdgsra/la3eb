@@ -1,5 +1,5 @@
 // Shared screen pieces: modal, images with safe fallbacks, sounds, confetti.
-import { esc, initials } from './util.js?v=202612181719';
+import { esc, initials } from './util.js?v=202612181856';
 
 export const SIL = c => 'data:image/svg+xml;utf8,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><circle cx="50" cy="36" r="20" fill="${c || '#5a7a64'}"/><path d="M12 108c2-28 18-42 38-42s36 14 38 42z" fill="${c || '#5a7a64'}"/></svg>`);
@@ -255,3 +255,21 @@ export const ICON = {
   crown: '<svg class="crown" viewBox="0 0 64 40"><path d="M4 34L8 8l14 14L32 2l10 20L56 8l4 26z" fill="#ffcc33" stroke="#a86b00" stroke-width="2"/><rect x="4" y="34" width="56" height="5" rx="2" fill="#e0a400"/></svg>',
   trophy: '<svg class="trophy" viewBox="0 0 120 130"><defs><linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#b8860b"/><stop offset=".45" stop-color="#ffe27a"/><stop offset="1" stop-color="#a87400"/></linearGradient></defs><path d="M28 8h64v22c0 26-14 44-32 44S28 56 28 30z" fill="url(#tg)" stroke="#7a5200" stroke-width="2"/><path d="M28 16H10c0 22 10 30 22 32M92 16h18c0 22-10 30-22 32" fill="none" stroke="url(#tg)" stroke-width="7"/><rect x="52" y="72" width="16" height="22" fill="url(#tg)"/><rect x="34" y="94" width="52" height="12" rx="3" fill="url(#tg)" stroke="#7a5200"/><rect x="26" y="106" width="68" height="18" rx="4" fill="#3a2a10" stroke="#a87400" stroke-width="2"/><circle cx="60" cy="34" r="15" fill="#fff" stroke="#222" stroke-width="1.5"/><path d="M60 24l6 4.5-2.3 7h-7.4l-2.3-7z" fill="#222"/></svg>',
 };
+
+// iOS Safari (not added to home screen): the browser's floating bottom bar hides the
+// bottom of full-screen pages, so keep the page inside the area that is really visible.
+(function keepInsideVisibleArea() {
+  const ios = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+  const set = () => {
+    const vv = window.visualViewport;
+    const h = Math.round(Math.min(innerHeight, vv ? vv.height : innerHeight));
+    document.documentElement.style.setProperty('--app-h', h + 'px');
+    // when the reported height still covers the whole screen, the bar floats over the page
+    const pad = ios && !standalone && screen.height - h < 60 && innerWidth < innerHeight ? 86 : 0;
+    document.documentElement.style.setProperty('--ios-bar', pad + 'px');
+  };
+  set();
+  addEventListener('resize', set); window.visualViewport?.addEventListener('resize', set);
+  addEventListener('orientationchange', () => setTimeout(set, 300));
+})();
