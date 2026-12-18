@@ -1,35 +1,64 @@
 // Phones join the game: the game screen opens a "room" (code + QR) and each competitor
 // answers from his own phone. Direct phone↔screen connection (WebRTC via PeerJS, free public
 // signalling server) — no accounts, no keys, nothing stored online.
-import { esc, toast } from './util.js?v=202612190001';
-import { modal } from './ui-common.js?v=202612190001';
+import { esc, toast } from './util.js?v=202612190004';
+import { modal } from './ui-common.js?v=202612190004';
 
-// Messages go through a free public MQTT relay over secure websockets (works on any network,
-// no accounts or keys). Only the room code, names and answers pass through it.
+// Messages go through a free public relay — no accounts or keys. First choice: an MQTT broker over
+// secure websockets; if none answers (some networks block their ports) the ntfy.sh relay on the
+// normal HTTPS port. Host and phones use the same one (it is written in the join link).
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
-const T = code => `la3eb/v1/r/${code}`;
+const T = code => `la3eb-v1-${code}`;
 let libs = null;
 function loadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(s); });
 }
 export async function loadLibs() {
-  libs = libs || Promise.all([window.mqtt ? 0 : loadScript('vendor/mqtt.min.js'), window.qrcode ? 0 : loadScript('vendor/qrcode.js')]);
+  libs = libs || Promise.all([window.mqtt ? 0 : loadScript('vendor/mqtt.min.js').catch(() => 0), window.qrcode ? 0 : loadScript('vendor/qrcode.js')]);
   await libs;
 }
-async function connectBroker(clientId) {
-  for (const url of BROKERS) {
-    const c = window.mqtt.connect(url, { clientId, clean: true, connectTimeout: 7000, reconnectPeriod: 2000, keepalive: 20 });
-    const ok = await new Promise(res => { c.once('connect', () => res(true)); c.once('error', () => res(false)); setTimeout(() => res(false), 7500); });
-    if (ok) return c;
-    try { c.end(true); } catch {}
-  }
-  throw new Error('broker');
-}
-const cid = () => 'la3eb_' + Math.random().toString(36).slice(2, 12);
-const enc = o => JSON.stringify(o);
+const cid = () => 'p' + Math.random().toString(36).slice(2, 12);
 const dec = b => { try { return JSON.parse(typeof b === 'string' ? b : new TextDecoder().decode(b)); } catch { return null; } };
 
-export function joinUrl(code) { return location.href.split('#')[0].split('?')[0] + '#join/' + code; }
+// a relay connection with sub(topic, fn) / pub(topic, obj) / end()
+async function mqttRelay() {
+  if (!window.mqtt) throw new Error('no mqtt');
+  const id = 'la3eb_' + Math.random().toString(36).slice(2, 12);
+  const clients = BROKERS.map(url => window.mqtt.connect(url, { clientId: id, clean: true, connectTimeout: 6000, reconnectPeriod: 2000, keepalive: 20 }));
+  const c = await new Promise((res, rej) => {
+    let left = clients.length;
+    clients.forEach(x => { x.once('connect', () => res(x)); x.once('error', () => { if (--left <= 0) rej(new Error('mqtt')); }); });
+    setTimeout(() => rej(new Error('mqtt timeout')), 6500);
+  }).catch(e => { clients.forEach(x => { try { x.end(true); } catch {} }); throw e; });
+  clients.forEach(x => { if (x !== c) try { x.end(true); } catch {} });
+  const subs = new Map();
+  c.on('message', (topic, buf) => { const m = dec(buf); if (m) subs.get(topic)?.(m); });
+  return { kind: 'm', pingEvery: 8000, aliveFor: 25000,
+    sub: (topic, fn) => new Promise(r => { subs.set(topic, fn); c.subscribe(topic, { qos: 0 }, () => r()); }),
+    pub: (topic, obj) => c.publish(topic, JSON.stringify(obj), { qos: 0 }),
+    onReconnect: fn => c.on('connect', fn),
+    end: () => { try { c.end(true); } catch {} } };
+}
+function ntfyRelay() {
+  const streams = [];
+  return { kind: 'n', pingEvery: 60000, aliveFor: 150000,
+    sub: (topic, fn) => new Promise(r => {
+      const es = new EventSource(`https://ntfy.sh/${topic}/sse`);
+      es.onopen = () => r();
+      es.onmessage = e => { const outer = dec(e.data); const m = outer && outer.message ? dec(outer.message) : null; if (m) fn(m); };
+      setTimeout(r, 5000); streams.push(es);
+    }),
+    pub: (topic, obj) => fetch(`https://ntfy.sh/${topic}`, { method: 'POST', body: JSON.stringify(obj) }).catch(() => {}),
+    onReconnect: () => {},
+    end: () => streams.forEach(es => { try { es.close(); } catch {} }) };
+}
+async function relay(kind) {
+  if (kind === 'n') return ntfyRelay();
+  if (kind === 'm') return mqttRelay();
+  try { return await mqttRelay(); } catch { return ntfyRelay(); }
+}
+
+export function joinUrl(code) { return location.href.split('#')[0].split('?')[0] + '#join/' + code + (host?.relay?.kind === 'n' ? '-n' : ''); }
 export function qrSVG(text, px = 220) {
   const q = window.qrcode(0, 'M'); q.addData(text); q.make();
   const n = q.getModuleCount(), c = px / (n + 2);
@@ -42,18 +71,17 @@ export function qrSVG(text, px = 220) {
 // seats[i] = { id: phone client id, token, seen: time } — a phone counts as connected while it pings
 let host = null;
 export const hostCode = () => host?.code || null;
-const alive = s => !!s && Date.now() - s.seen < 25000;
+const alive = s => !!s && Date.now() - s.seen < (host?.relay?.aliveFor || 25000);
 export const seatConnected = i => alive(host?.seats[i]);
 export const phoneStatus = () => (host?.seats || []).map(alive);
 
 export async function openHost({ comps, onMsg, onChange }) {
-  if (host?.client?.connected) { host.comps = comps; host.onMsg = onMsg; host.onChange = onChange; return host.code; }
+  if (host?.relay) { host.comps = comps; host.onMsg = onMsg; host.onChange = onChange; return host.code; }
   await loadLibs();
   const code = String(10000 + Math.floor(Math.random() * 90000));
-  const client = await connectBroker(cid());
-  host = { client, code, seats: [null, null, null], lastKey: [], onMsg, onChange, comps };
-  client.subscribe(T(code) + '/up', { qos: 0 });
-  client.on('message', (topic, buf) => { const m = dec(buf); if (m && m.from) hostMsg(m.from, m); });
+  const r = await relay();
+  host = { relay: r, code, seats: [null, null, null], lastKey: [], onMsg, onChange, comps };
+  await r.sub(T(code) + '-up', m => { if (m && m.from) hostMsg(m.from, m); });
   host.timer = setInterval(() => {   // drop phones that stopped pinging
     let changed = false;
     host.seats.forEach((s, i) => { if (s && !alive(s) && !s.gone) { s.gone = true; host.lastKey[i] = null; changed = true; } });
@@ -61,7 +89,7 @@ export async function openHost({ comps, onMsg, onChange }) {
   }, 5000);
   return code;
 }
-const toPhone = (id, msg) => host?.client?.publish(`${T(host.code)}/down/${id}`, enc(msg), { qos: 0 });
+const toPhone = (id, msg) => host?.relay?.pub(`${T(host.code)}-d-${id}`, msg);
 function seatsInfo() { return host.comps.map((c, i) => ({ name: c.name, color: c.color, taken: alive(host.seats[i]) })); }
 function hostMsg(from, msg) {
   const i = host.seats.findIndex(s => s?.id === from);
@@ -96,7 +124,7 @@ export function pushPrompts(prompts) {
   });
 }
 export function sendTo(i, msg) { const c = host?.seats[i]; if (c) toPhone(c.id, msg); }
-export function closeHost() { try { clearInterval(host?.timer); host?.client?.end(true); } catch {} host = null; }
+export function closeHost() { try { clearInterval(host?.timer); host?.relay?.end(); } catch {} host = null; }
 
 export function inviteModal(onChange) {
   if (!host) return;
@@ -119,31 +147,33 @@ export function inviteModal(onChange) {
 
 // ================= PHONE (a competitor) =================
 let phone = null;
-export async function phoneConnect(code, { onMsg, onState }) {
+export async function phoneConnect(codeArg, { onMsg, onState }) {
   await loadLibs();
   phoneDisconnect();
+  const [code, kind] = String(codeArg).split('-');
   const saved = (() => { try { return JSON.parse(sessionStorage.getItem('la3eb_seat') || 'null'); } catch { return null; } })();
   let id; try { id = sessionStorage.getItem('la3eb_cid') || cid(); sessionStorage.setItem('la3eb_cid', id); } catch { id = cid(); }
   onState('connecting');
-  const client = await connectBroker(id + '_' + Math.random().toString(36).slice(2, 6)).catch(() => null);
-  if (!client) return onState('error');
-  phone = { client, id, code, closed: false, heard: false };
-  const up = msg => client.publish(T(code) + '/up', enc({ ...msg, from: id }), { qos: 0 });
+  // no relay written in the link (code typed by hand): try MQTT first, then ntfy
+  const r = await relay(kind || 'm').catch(() => (kind ? null : ntfyRelay()));
+  if (!r) return onState('error');
+  phone = { relay: r, id, code, closed: false, heard: false };
+  const up = msg => r.pub(T(code) + '-up', { ...msg, from: id });
   phone.up = up;
-  client.subscribe(`${T(code)}/down/${id}`, { qos: 0 }, () => {
-    up({ t: 'hello', ...(saved && saved.code === code ? { seat: saved.i, token: saved.token } : {}) });
-    onState('open');
-    setTimeout(() => { if (phone?.client === client && !phone.heard) onState('noroom'); }, 9000);
-  });
-  client.on('message', (topic, buf) => {
-    const msg = dec(buf); if (!msg) return;
-    phone.heard = true; phone.lastHeard = Date.now();
+  const hello = () => { let s2 = null; try { s2 = JSON.parse(sessionStorage.getItem('la3eb_seat') || 'null'); } catch {} up({ t: 'hello', ...(s2 && s2.code === code ? { seat: s2.i, token: s2.token } : {}) }); };
+  await r.sub(`${T(code)}-d-${id}`, msg => {
+    if (!phone || phone.relay !== r) return;
+    phone.heard = true;
     if (msg.t === 'joined') { try { sessionStorage.setItem('la3eb_seat', JSON.stringify({ code, i: msg.i, token: msg.token })); } catch {} }
     onMsg(msg);
   });
-  client.on('reconnect', () => onState('reconnecting'));
-  client.on('connect', () => { if (phone?.heard) { onState('open'); up({ t: 'hello', ...(() => { try { const s2 = JSON.parse(sessionStorage.getItem('la3eb_seat') || 'null'); return s2 && s2.code === code ? { seat: s2.i, token: s2.token } : {}; } catch { return {}; } })() }); } });
-  phone.ping = setInterval(() => up({ t: 'ping' }), 8000);
+  hello(); onState('open');
+  setTimeout(() => { if (phone?.relay === r && !phone.heard) hello(); }, 4000);
+  if (!kind && r.kind === 'm') setTimeout(() => { if (phone?.relay === r && !phone.heard) phoneConnect(code + '-n', { onMsg, onState }); }, 6000);
+  else setTimeout(() => { if (phone?.relay === r && !phone.heard) onState('noroom'); }, 12000);
+  r.onReconnect(() => { if (phone?.heard) hello(); });
+  phone.ping = setInterval(() => up({ t: 'ping' }), r.pingEvery);
+  void saved;
 }
-export function phoneSend(msg) { if (phone?.client?.connected) { phone.up(msg); return true; } return false; }
-export function phoneDisconnect() { if (phone) { phone.closed = true; clearInterval(phone.ping); try { phone.client.end(true); } catch {} phone = null; } }
+export function phoneSend(msg) { if (phone?.relay) { phone.up(msg); return true; } return false; }
+export function phoneDisconnect() { if (phone) { phone.closed = true; clearInterval(phone.ping); try { phone.relay.end(); } catch {} phone = null; } }
