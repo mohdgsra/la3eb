@@ -4,7 +4,7 @@
 //    and other devices load the same data. The public "anon" key is safe in the browser;
 //    writing needs the host to sign in (database rules allow writes for signed-in users only).
 
-import { uid } from './util.js?v=202612181856';
+import { uid } from './util.js?v=202612181858';
 
 const DB_NAME = 'trio-football';
 const STORES = ['players', 'clubs', 'games', 'searches', 'edits', 'meta'];
@@ -234,4 +234,17 @@ export async function importAll(data) {
     n++;
   }
   return n;
+}
+
+// Bulk save (one transaction) for the bundled player database; keeps host edits on existing players.
+export async function putManyPlayers(list) {
+  const existing = new Map((await all('players')).map(p => [p.id, p]));
+  const out = list.map(p => {
+    const old = existing.get(p.id);
+    if (old && !old.bundled && old.fetchedAt && old.fetchedAt > (p.fetchedAt || '')) return null; // a newer live copy is already saved
+    const m = mergePlayer(old, p); m.createdAt = m.createdAt || new Date().toISOString(); m.updatedAt = new Date().toISOString(); return m;
+  }).filter(Boolean);
+  if (!idbOk) { out.forEach(p => mem.players.set(p.id, p)); return out.length; }
+  await tx('players', 'readwrite', os => { out.forEach(p => os ? os.put(p) : mem.players.set(p.id, p)); });
+  return out.length;
 }

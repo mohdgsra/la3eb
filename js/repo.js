@@ -1,13 +1,13 @@
 // Smart memory: database first, internet second, then save what was verified.
-import * as db from './db.js?v=202612181856';
-import * as wd from './wikidata.js?v=202612181856';
-import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181856';
+import * as db from './db.js?v=202612181858';
+import * as wd from './wikidata.js?v=202612181858';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181858';
 const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
 const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
-import { matchScore, norm } from './util.js?v=202612181856';
+import { matchScore, norm } from './util.js?v=202612181858';
 
 const STALE_DAYS = 30;
-const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > STALE_DAYS;
+const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > (p.bundled ? 120 : STALE_DAYS);
 
 let playersCache = null;
 export async function localPlayers() {
@@ -26,6 +26,7 @@ export async function getPlayer(id, { refresh = false } = {}) {
   if (!wd.isOnline() && p) return p;
   try {
     const fresh = await wd.fetchPlayer(id);
+    if (p?.fame && !fresh.fame) fresh.fame = p.fame;
     if (!fresh.isFootballer && !(fresh.career || []).length) throw new Error('هذا العنصر ليس لاعب كرة قدم');
     p = await db.savePlayer(fresh);
     cacheSet(p);
@@ -181,18 +182,57 @@ export function normName(s) { return norm(s); }
 // Index of famous players who played (official first-team games) for 3+ of the
 // preset clubs. Fetched once with a single query and kept for 14 days, so
 // choosing random clubs is instant.
+// ---------- bundled player database (data/db, built from Wikidata on GitHub) ----------
+let bundleLoading = null;
+export async function loadBundledDB(onProgress) {
+  if (bundleLoading) return bundleLoading;
+  bundleLoading = (async () => {
+    const r = await fetch('data/db/index.json', { cache: 'no-cache' });
+    if (!r.ok) return null;
+    const ix = await r.json();
+    if (await db.getMeta('bundleVersion') === ix.version) return ix;
+    let done = 0;
+    for (const f of ix.shards) {
+      const list = await (await fetch(`data/db/${f}?v=${encodeURIComponent(ix.version)}`)).json();
+      await db.putManyPlayers(list);
+      done += list.length; onProgress?.(done, ix.count);
+    }
+    await db.setMeta('bundleVersion', ix.version); await db.setMeta('bundleCount', ix.count);
+    invalidate(); trioIdx = null;
+    return ix;
+  })().catch(e => { console.warn('bundled db', e); return null; }).finally(() => { bundleLoading = null; });
+  return bundleLoading;
+}
+
+// index of players who played (verified) for 3+ of the preset clubs — built from the saved database
+function localTrioIndex(players) {
+  const preset = new Set(PRESET_CLUBS.map(c => c.id));
+  const out = [];
+  for (const p of players) {
+    const cs = [...new Set((p.career || []).filter(t => t.kind === 'club' && t.status === 'verified' && preset.has(t.teamId)).map(t => t.teamId))];
+    if (cs.length >= 3) out.push({ p: p.id, cs, f: p.fame || 30 });
+  }
+  return out;
+}
+
 let trioIdx = null, trioLoading = null, trioFailedAt = 0;
 export async function loadTrioIndex() {
   if (trioIdx?.length) return trioIdx;
+  const preset = new Set(PRESET_CLUBS.map(c => c.id));
+  const clean = list => (list || []).map(e => ({ ...e, cs: e.cs.filter(c => preset.has(c)) })).filter(e => e.cs.length >= 3);
+  if (await db.getMeta('bundleVersion')) {
+    const local = localTrioIndex(await localPlayers());
+    if (local.length > 50) return (trioIdx = local);
+  }
   const at = await db.getMeta('trioIndex_at');
-  const saved = await db.getMeta('trioIndex');
-  if (saved?.length && at && (Date.now() - new Date(at)) / 864e5 < 14) return (trioIdx = saved);
-  if (!wd.isOnline() || Date.now() - trioFailedAt < 20000) return saved || [];
+  const saved = clean(await db.getMeta('trioIndex'));
+  if (saved.length && at && (Date.now() - new Date(at)) / 864e5 < 14) return (trioIdx = saved);
+  if (!wd.isOnline() || Date.now() - trioFailedAt < 20000) return saved;
   trioLoading = trioLoading || wd.trioIndex(PRESET_CLUBS.map(c => c.id)).then(async list => {
     if (list.length) { trioIdx = list; await db.setMeta('trioIndex', list); await db.setMeta('trioIndex_at', new Date().toISOString()); }
     else trioFailedAt = Date.now();
-    return list.length ? list : (saved || []);
-  }).catch(() => { trioFailedAt = Date.now(); return saved || []; }).finally(() => { trioLoading = null; });
+    return list.length ? list : saved;
+  }).catch(() => { trioFailedAt = Date.now(); return saved; }).finally(() => { trioLoading = null; });
   return trioLoading;
 }
 

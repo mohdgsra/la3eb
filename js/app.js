@@ -1,16 +1,16 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate } from './util.js?v=202612181856';
-import * as db from './db.js?v=202612181856';
-import * as G from './game.js?v=202612181856';
-import * as wd from './wikidata.js?v=202612181856';
-import * as repo from './repo.js?v=202612181856';
-import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612181856';
-import { mountSolo, unmountSolo } from './solo.js?v=202612181856';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612181856';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612181856';
+import { esc, toast, fmtDate } from './util.js?v=202612181858';
+import * as db from './db.js?v=202612181858';
+import * as G from './game.js?v=202612181858';
+import * as wd from './wikidata.js?v=202612181858';
+import * as repo from './repo.js?v=202612181858';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612181858';
+import { mountSolo, unmountSolo } from './solo.js?v=202612181858';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612181858';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612181858';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612181856';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612181858';
 
 let game = null;
 const ctx = {
@@ -174,7 +174,12 @@ async function mountSettings(tab) {
     const counts = { players: (await db.all('players')).length, clubs: (await db.all('clubs')).length, games: (await db.all('games')).length };
     const st = { off: 'غير متصل (الحفظ على هذا الجهاز فقط)', read: 'متصل للقراءة — سجّل الدخول للحفظ أونلاين', on: 'متصل ويحفظ أونلاين', error: 'خطأ في الاتصال', connecting: 'جاري الاتصال…' }[db.cloud.status];
     const siteCfg = !!window.TRIO_CONFIG?.supabase?.url;
-    body = `<div class="set-box"><h3>قاعدة البيانات الأونلاين (Supabase)</h3>
+    const bv = await db.getMeta('bundleVersion'), bc = await db.getMeta('bundleCount');
+    body = `<div class="set-box"><h3>قاعدة اللاعبين الجاهزة</h3>
+      <p style="margin:0">${bv ? `<b>${bc}</b> لاعب من أندية القمة في الدوريات الخمس الكبرى (حاليين ومعتزلين) + الأجانب في أندية السعودية الكبرى — تحديث ${esc(new Date(bv).toLocaleDateString('ar'))}` : 'لم تُحمَّل بعد — تتحمّل تلقائياً عند فتح الموقع مع الإنترنت'}</p>
+      <p class="muted small" style="margin:2px 0 0">المسيرات من ويكي بيانات (Wikidata): يُحسب النادي فقط إذا كان للاعب مباريات رسمية مسجلة مع الفريق الأول.</p>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="db-reload">تحديث القاعدة</button></div></div>
+      <div class="set-box"><h3>قاعدة البيانات الأونلاين (Supabase)</h3>
       <p style="margin:0">الحالة: <b>${esc(st)}</b> ${db.cloud.queue.length ? `<span class="badge warn">${db.cloud.queue.length} بانتظار الرفع</span>` : ''}</p>
       <p class="muted small" style="margin:2px 0 0">على هذا الجهاز: ${counts.players} لاعب · ${counts.clubs} نادٍ · ${counts.games} لعبة.</p></div>
       ${siteCfg ? '' : `<div class="set-box"><div class="score-grid"><div><label for="sb-url">رابط المشروع (Project URL)</label><input type="url" id="sb-url" dir="ltr" value="${esc(cfg.url || '')}" placeholder="https://xxxx.supabase.co"></div>
@@ -209,6 +214,11 @@ async function mountSettings(tab) {
   $('#snd-src') && ($('#snd-src').onclick = () => modal({ title: 'مصادر الأصوات', body: `<ul class="src-list">${SOUND_EVENTS.map(e => SOUND_LIB[e.key].filter(o => o.page).map(o => `<li>${esc(e.name)}: <a href="${o.page}" target="_blank" rel="noopener">${esc(o.name)}</a></li>`).join('')).join('')}</ul><p class="muted small">الأصوات للاستخدام الشخصي في اللعبة، وتبقى حقوقها لأصحابها.</p>` }));
   $('#netlog-b') && ($('#netlog-b').onclick = () => modal({ title: 'آخر أخطاء الاتصال', body: `<div class="code">${esc(wd.netLog.map(x => x.at.slice(11, 19) + ' ' + x.error + ' ' + x.url).join('\n'))}</div>` }));
   // data tab
+  $('#db-reload') && ($('#db-reload').onclick = async e => {
+    const b = e.currentTarget; b.disabled = true; await db.setMeta('bundleVersion', null);
+    const ix = await repo.loadBundledDB((d, n) => { b.textContent = `جاري التحميل ${d} / ${n}`; });
+    toast(ix ? `تم: ${ix.count} لاعب` : 'القاعدة غير متاحة الآن', ix ? 'good' : 'bad'); mountSettings('data');
+  });
   $('#sb-save') && ($('#sb-save').onclick = async () => {
     const u = $('#sb-url').value.trim(), k = $('#sb-key').value.trim();
     if (u && !/^https:\/\/.+/.test(u)) return toast('الرابط يجب أن يبدأ بـ https://', 'bad');
@@ -242,5 +252,6 @@ async function mountSettings(tab) {
   await route();
   db.cloud.init().catch(() => {});
   setTimeout(() => repo.warmFamous().catch(e => console.warn('famous', e)), 1500);
+  setTimeout(() => repo.loadBundledDB().then(ix => ix && repo.loadTrioIndex()).catch(() => {}), 600);
   setTimeout(() => repo.loadTrioIndex().catch(() => {}), 800);
 })();
