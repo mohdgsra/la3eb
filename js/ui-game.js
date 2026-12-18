@@ -1,12 +1,12 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle } from './util.js?v=202612181249';
-import * as G from './game.js?v=202612181249';
-import * as repo from './repo.js?v=202612181249';
-import * as db from './db.js?v=202612181249';
-import { PRESET_CLUBS } from './clubs.js?v=202612181249';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181249';
-import { avatarSrc as avSrc } from './avatar.js?v=202612181249';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612181249';
+import { esc, toast, shuffle } from './util.js?v=202612181502';
+import * as G from './game.js?v=202612181502';
+import * as repo from './repo.js?v=202612181502';
+import * as db from './db.js?v=202612181502';
+import { PRESET_CLUBS } from './clubs.js?v=202612181502';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181502';
+import { avatarSrc as avSrc } from './avatar.js?v=202612181502';
+import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612181502';
 
 let ctx, game, lastTotals = null, busy = false;
 
@@ -19,9 +19,9 @@ export function mountGame(view, c) {
   view.innerHTML = `<div class="game" id="game"></div><div class="dock" id="dock"></div>`;
   preloadSounds();
   draw();
-  autoPrompt();
+  if (game.tiebreak && !game.tiebreak.done) tbRun(); else autoPrompt();
 }
-export function unmountGame() { document.body.classList.remove('in-game'); stopSounds(); document.querySelector('.paused')?.remove(); }
+export function unmountGame() { document.body.classList.remove('in-game'); stopSounds(); stopTBTimer(); document.querySelector('.paused')?.remove(); }
 
 const comp = i => game.competitors[i];
 const save = () => ctx.save(game);
@@ -34,9 +34,9 @@ function scoreboardHTML() {
   const max = Math.max(...t.map(x => x.score));
   return `<div class="scoreboard">${game.competitors.map((c, i) => `
     <div class="sb ${t[i].score === max && max > 0 ? 'lead' : ''}" style="--c:${c.color}" data-sb="${i}">
-      <div class="top"><span class="st" title="إجابات صحيحة / خاطئة"><span style="color:var(--neon)">✓${t[i].correct}</span> <span style="color:#ff8a95">✗${t[i].wrong}</span></span>${ICON.crown}</div>
+      <div class="top"><span class="sc">${t[i].score}</span><span class="st" title="إجابات صحيحة / خاطئة"><span style="color:var(--neon)">✓${t[i].correct}</span> <span style="color:#ff8a95">✗${t[i].wrong}</span></span>${ICON.crown}</div>
       <div class="pic"><img class="ph ${c.avatar ? (c.avatar.startsWith('gen:') ? 'gen' : '') : 'sil'}" src="${esc(avatarSrc(c))}" alt=""></div>
-      <div class="lbl"><span class="sc">${t[i].score}</span><span class="nm" data-fit="9">${esc(c.name)}</span></div>
+      <div class="lbl"><span class="nm" data-fit="9" data-fit-group="sbn">${esc(c.name)}</span></div>
     </div>`).join('')}</div>`;
 }
 
@@ -47,8 +47,8 @@ function roundNoHTML(r) {
 function clubsBoard(r) {
   return `<div class="board">${roundNoHTML(r)}<div class="slots">${r.clubs.map((s, i) => {
     const c = comp(s.by);
-    if (!s.club) return `<button class="slot" style="--c:${c.color}" data-slot="${i}" aria-label="اختيار ${esc(c.name)}"><span class="by" data-fit="7"><b>${s.slot}</b> <span class="w">دور </span>${esc(c.name)}</span><span class="lg"><span class="q">?</span></span><span class="cn muted" data-fit="8">اضغط للاختيار</span></button>`;
-    return `<button class="slot filled" style="--c:${c.color}" data-slot="${i}"><span class="by" data-fit="7"><b>${s.slot}</b> <span class="w">اختيار </span>${esc(c.name)}</span><span class="lg">${logoImg(s.club, 128)}</span><span class="cn" data-fit="8">${esc(s.club.ar || s.club.en)}</span></button>`;
+    if (!s.club) return `<button class="slot" style="--c:${c.color}" data-slot="${i}" aria-label="اختيار ${esc(c.name)}"><span class="by" data-fit="7" data-fit-group="by"><b>${s.slot}</b> <span class="w">دور </span>${esc(c.name)}</span><span class="lg"><span class="q">?</span></span><span class="cn muted" data-fit="8" data-fit-group="cn">اضغط للاختيار</span></button>`;
+    return `<button class="slot filled" style="--c:${c.color}" data-slot="${i}"><span class="by" data-fit="7" data-fit-group="by"><b>${s.slot}</b> <span class="w">اختيار </span>${esc(c.name)}</span><span class="lg">${logoImg(s.club, 128)}</span><span class="cn" data-fit="8" data-fit-group="cn">${esc(s.club.ar || s.club.en)}</span></button>`;
   }).join('')}</div></div>`;
 }
 
@@ -82,7 +82,7 @@ function answersHTML(r) {
       const unc = a.revealed ? a.checks.map((x, k) => x.result === 'uncertain' ? k : -1).filter(k => k >= 0) : [];
       return `<div class="ans ${has ? 'has' : ''} ${a.revealed ? 'done' : ''} ${treble ? 'treble' : ''}" style="--c:${c.color}" data-ans="${i}" role="button" tabindex="0">
         <div class="who"><div class="pimg">${playerImg(a.player?.image || avatarSrc(c), a.player?.nameAr || '')}${a.revealed ? `<span class="pts">${G.points(game, r, a)}</span>` : ''}</div>
-          <div class="meta"><small>${esc(c.name)}${treble ? ' <span class="tagT">ثلاثية!</span>' : has && !a.revealed ? ' <span class="ready">جاهز للكشف</span>' : ''}</small><b data-fit="8">${a.skip ? 'لم يُجب' : esc(a.player ? (a.player.nameAr || a.player.nameEn) : '؟')}</b></div></div>
+          <div class="meta"><small>${esc(c.name)}${treble ? ' <span class="tagT">ثلاثية!</span>' : has && !a.revealed ? ' <span class="ready">جاهز للكشف</span>' : ''}</small><b data-fit="8" data-fit-group="an">${a.skip ? 'لم يُجب' : esc(a.player ? (a.player.nameAr || a.player.nameEn) : '؟')}</b></div></div>
         <div class="cells">${[0, 1, 2].map(k => cellHTML(has && !a.skip ? (a.checks[k] || null) : (a.skip && a.revealed ? { result: 'no', reason: 'لم يُجب' } : null), a.revealed)).join('')}</div>
       </div>${unc.map(k => decideHTML(i, k, r.clubs[k].club, a.checks[k])).join('')}`;
     }
@@ -91,7 +91,7 @@ function answersHTML(r) {
     const img = r.type === 'club' ? playerImg(a.player?.image || avatarSrc(c), '') : (a.club ? logoImg(a.club, 58) : playerImg(avatarSrc(c), ''));
     const check = has ? { result: a.skip ? 'no' : a.result, reason: a.reason } : null;
     return `<div class="ans ${has ? 'has' : ''} ${a.revealed ? 'done' : ''}" style="--c:${c.color};--n:1" data-ans="${i}" role="button" tabindex="0">
-      <div class="who"><div class="pimg">${img}${a.revealed ? `<span class="pts">${G.points(game, r, a)}</span>` : ''}</div><div class="meta"><small>${esc(c.name)}${has && !a.revealed ? ' <span class="ready">جاهز للكشف</span>' : ''}</small><b data-fit="8">${esc(label)}</b></div></div>
+      <div class="who"><div class="pimg">${img}${a.revealed ? `<span class="pts">${G.points(game, r, a)}</span>` : ''}</div><div class="meta"><small>${esc(c.name)}${has && !a.revealed ? ' <span class="ready">جاهز للكشف</span>' : ''}</small><b data-fit="8" data-fit-group="an">${esc(label)}</b></div></div>
       <div class="cells">${cellHTML(check, a.revealed, a.revealed ? (a.reason || '') : '')}</div>
     </div>${a.revealed && a.result === 'uncertain' ? decideHTML(i, -1, r.type === 'club' ? r.club : a.club, a) : ''}`;
   }).join('')}</div>`;
@@ -112,6 +112,7 @@ function bannerHTML(r) {
 }
 
 function draw() {
+  if (game.tiebreak && !game.tiebreak.done) return drawTB();
   const r = R();
   const el = document.getElementById('game'); if (!el) return;
   el.innerHTML = scoreboardHTML() + (r.type === 'clubs3' ? clubsBoard(r) : promptBoard(r)) + answersHTML(r);
@@ -145,7 +146,7 @@ function drawDock() {
   const r = R(), h = nextHint(r);
   const d = document.getElementById('dock'); if (!d) return;
   const out = bannerHTML(r);
-  d.innerHTML = `<div class="in"><button class="btn sm ghost" id="g-menu" aria-label="قائمة المقدم">☰</button>${document.fullscreenEnabled || document.webkitFullscreenEnabled ? `<button class="btn sm ghost wide-only" id="g-fs" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>` : ''}${out ? `<span class="hint" data-fit="9">${out}</span>` : `<span class="hint" data-fit="9">${esc(h.text)}</span>`}
+  d.innerHTML = `<div class="in"><button class="btn sm ghost" id="g-menu" aria-label="قائمة المقدم">☰</button>${isStandalone() ? '' : `<button class="btn sm ghost" id="g-fs" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>`}${out ? `<span class="hint" data-fit="9">${out}</span>` : `<span class="hint" data-fit="9">${esc(h.text)}</span>`}
     ${h.all ? '<button class="btn sm" id="g-all">كشف الكل</button>' : ''}${h.act ? `<button class="btn ${h.primary ? 'primary' : ''}" id="g-act">${esc(h.label)}</button>` : ''}</div>`;
   d.querySelector('#g-menu').onclick = menu;
   d.querySelector('#g-fs') && (d.querySelector('#g-fs').onclick = toggleFull);
@@ -320,6 +321,8 @@ async function nextRound() {
 }
 
 async function finish() {
+  if (G.finalOutcome(game).tie && !game.tiebreak) return startTB();
+  stopTBTimer();
   game.status = 'finished'; game.finishedAt = new Date().toISOString();
   await ctx.save(game);
   await db.setMeta('currentGame', null);
@@ -330,6 +333,7 @@ function menu() {
   const r = R();
   const m = modal({ title: 'لوحة المقدم', body: `<div class="row">
     <button class="btn" data-a="fs">${document.fullscreenElement ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'}</button>
+    ${game.tiebreak && !game.tiebreak.done ? `<button class="btn" data-a="tbskip">لاعب آخر (كسر التعادل)</button><button class="btn" data-a="tbend">إنهاء بالتعادل بدون كسر</button>` : ''}
     <button class="btn" data-a="pause">${game.paused ? 'استئناف' : 'إيقاف مؤقت'}</button>
     <button class="btn" data-a="scores">تعديل النقاط</button>
     ${r.type !== 'clubs3' && !roundLocked(r) ? `<button class="btn" data-a="replace">تبديل ${r.type === 'club' ? 'النادي' : 'اللاعب'}</button>` : ''}
@@ -345,6 +349,8 @@ function menu() {
     const a = b.dataset.a; m.close();
     if (a === 'pause') togglePause();
     if (a === 'fs') toggleFull();
+    if (a === 'tbskip') tbNewQuestion(true);
+    if (a === 'tbend') { if (await confirmBox('إنهاء اللعبة بالتعادل؟')) { game.tiebreak.done = true; game.tiebreak.skipped = true; finish(); } }
     if (a === 'scores') editScores();
     if (a === 'replace') onPrompt();
     if (a === 'auto') autoPrompt(true);
@@ -356,10 +362,16 @@ function menu() {
   };
 }
 
+export const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
 export function toggleFull() {
   const d = document;
-  if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-  else { const el = d.documentElement; const f = el.requestFullscreen || el.webkitRequestFullscreen; if (f) Promise.resolve(f.call(el)).catch(() => toast('ملء الشاشة غير مدعوم في هذا المتصفح')); else toast('ملء الشاشة غير مدعوم في هذا المتصفح — في الآيفون: مشاركة ← إضافة إلى الشاشة الرئيسية'); }
+  if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  const el = d.documentElement; const f = el.requestFullscreen || el.webkitRequestFullscreen;
+  const iosHelp = () => modal({ title: 'ملء الشاشة في الآيفون', body: `<p>متصفح سفاري في الآيفون لا يسمح للمواقع بملء الشاشة، لكن تقدر تفتح اللعبة كتطبيق بدون أي أشرطة:</p>
+    <ol class="steps-list"><li>اضغط زر <b>المشاركة</b> في سفاري (المربع والسهم ⬆️)، أو زر القائمة ≡ بجانب العنوان ثم «مشاركة».</li><li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b> ثم «إضافة».</li><li>افتح اللعبة من أيقونتها في الشاشة الرئيسية — تفتح بملء الشاشة دائماً.</li></ol>
+    <p class="muted small">ألعابك ونقاطك المحفوظة تبقى كما هي في نفس الجهاز إذا فتحتها من نفس المتصفح؛ الأيقونة قد تبدأ بذاكرة جديدة في بعض أجهزة الآيفون.</p>` });
+  if (!f) return iosHelp();
+  Promise.resolve(f.call(el)).catch(iosHelp);
 }
 
 function togglePause() {
@@ -397,7 +409,7 @@ export function mountResults(view, c) {
   document.body.classList.add('fit', 'no-tabs');
   view.innerHTML = `<div class="results2"><div class="rays"></div>
     <div class="r-head"><span class="pill">النتيجة النهائية</span><div class="r-title"><span class="trophy2">${ICON.trophy}</span><h2 data-fit="18">${esc(title)}</h2></div>
-      <p>${f.tie ? `الفائزون: ${esc(f.winners.map(i => g.competitors[i].name).join(' و '))}` : 'الفائز باللعبة'}</p></div>
+      <p>${f.tie ? `الفائزون: ${esc(f.winners.map(i => g.competitors[i].name).join(' و '))}` : f.tiebreakWon ? `الفائز باللعبة بعد كسر التعادل (${g.tiebreak.wins[f.winners[0]]} من ${g.tiebreak.qs.filter(q => q.winner !== undefined).length} أسئلة)` : 'الفائز باللعبة'}</p></div>
     <div class="r-pod">${podiumOrder.map(o => { const cc = g.competitors[o.i]; const rk = o.rank === 1 ? 'r1' : o.rank === 2 ? 'r2' : 'r3'; return `
       <div class="pod2 ${rk}" style="--c:${cc.color}"><img class="pav" src="${esc(avSrc(cc.avatar, cc.color) || SIL(cc.color))}" alt=""><span class="pn" data-fit="9">${esc(cc.name)}</span>
       <div class="col"><span class="rk">${o.rank}</span><b>${o.score}</b><span>نقطة</span></div></div>`; }).join('')}</div>
@@ -411,4 +423,143 @@ export function mountResults(view, c) {
     const ng = G.newGame({ names: g.competitors.map(x => x.name), avatars: g.competitors.map(x => x.avatar), mode: g.mode, rounds: g.totalRounds, scoring: g.scoring });
     ctx.setGame(ng); await ctx.save(ng); location.hash = '#game';
   };
+}
+
+
+// ======================================================================
+// Tie-break: «اعرف اللاعب من مسيرته» — best of 3 (first to 2 wins).
+// A player's verified senior clubs appear one by one, 3 seconds apart.
+// ======================================================================
+const STEP_MS = 3000;
+let tbTimer = null;
+function stopTBTimer() { clearInterval(tbTimer); tbTimer = null; }
+const TB = () => game.tiebreak;
+const curQ = () => { const q = TB().qs[TB().qs.length - 1]; return q && q.winner === undefined ? q : null; };
+
+function startTB() {
+  const f = G.finalOutcome(game);
+  game.tiebreak = { comps: f.winners, wins: Object.fromEntries(f.winners.map(i => [i, 0])), qs: [], done: false };
+  save(); sfx('round'); draw();
+}
+
+function careerSteps(p) {
+  const out = [];
+  for (const t of p.career || []) {
+    if (t.kind !== 'club') continue;
+    for (const st of t.stints || []) if (st.status === 'verified') out.push({ id: t.teamId, ar: t.nameAr, en: t.nameEn, start: (st.start || '').slice(0, 4), end: (st.end || '').slice(0, 4), loan: !!st.loan });
+  }
+  return out.sort((a, b) => (a.start || '9999') < (b.start || '9999') ? -1 : 1);
+}
+
+async function tbNewQuestion(replace = false) {
+  if (busy) return; busy = true; stopTBTimer();
+  const tb = TB();
+  if (replace && curQ()) tb.qs.pop();
+  drawTBDock('جاري اختيار لاعب…');
+  try {
+    const used = G.usedPlayerIds(game); tb.qs.forEach(q => used.add(q.id));
+    const fam = await repo.famousIndex();
+    let pool = shuffle(fam.filter(x => !used.has(x.id) && (x.clubs || []).length >= 4).map(x => x.id));
+    if (pool.length < 5) pool = pool.concat(shuffle((await repo.randomPool('all')).filter(x => !used.has(x) && !pool.includes(x))));
+    let q = null, spare = null;
+    for (const id of pool.slice(0, 14)) {
+      try {
+        const p = await repo.getPlayer(id); const steps = careerSteps(p);
+        const make = () => ({ id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '', steps, shown: 0, revealed: false });
+        if (steps.length >= 4 && steps.length <= 12) { q = make(); break; }
+        if (!spare && steps.length >= 3 && steps.length <= 12) spare = make();
+      } catch (e) { if (e.offline) break; }
+    }
+    q = q || spare;
+    if (!q) { toast('تعذّر اختيار لاعب الآن — تأكد من الاتصال وحاول مرة أخرى', 'bad'); return; }
+    const byId = await repo.getClubs([...new Set(q.steps.map(s => s.id))]).catch(() => new Map());
+    q.steps.forEach(s => { const c = byId.get(s.id); if (c) { s.ar = (c.ar && c.ar !== s.id ? c.ar : '') || s.ar; s.logo = c.logo || ''; } });
+    tb.qs.push(q); save();
+  } finally { busy = false; draw(); }
+  tbRun();
+}
+
+function tbRun() {
+  const q = curQ(); if (!q || q.revealed) return;
+  stopTBTimer();
+  const tick = () => {
+    const q2 = curQ(); if (!q2 || q2.revealed || game.paused) return;
+    if (q2.shown >= q2.steps.length) { stopTBTimer(); drawTBDock(); return; }
+    q2.shown++; save(); sfx('pick');
+    const tile = document.querySelector(`.tb-step[data-k="${q2.shown - 1}"]`);
+    if (tile) { tile.outerHTML = stepHTML(q2.steps[q2.shown - 1], q2.shown - 1, true); fitText(document.querySelector('.tb-steps')); }
+    drawTBDock();
+    if (q2.shown >= q2.steps.length) stopTBTimer();
+  };
+  if (q.shown === 0) tick();
+  tbTimer = setInterval(tick, STEP_MS);
+}
+
+function stepHTML(st, k, shown) {
+  if (!shown) return `<div class="tb-step hid" data-k="${k}"><span class="k">${k + 1}</span><span class="lg"><span class="q">?</span></span></div>`;
+  const yrs = st.start ? `${st.start}${st.end && st.end !== st.start ? '–' + st.end : !st.end ? '–' : ''}` : '';
+  return `<div class="tb-step on" data-k="${k}"><span class="k">${k + 1}</span><span class="lg">${logoImg({ id: st.id, ar: st.ar, en: st.en, logo: st.logo }, 128)}</span>
+    <span class="cn" data-fit="8" data-fit-group="tbcn">${esc(st.ar || st.en)}</span><span class="yr" data-fit="7" data-fit-group="tbyr">${esc(yrs)}${st.loan ? ' · إعارة' : ''}</span></div>`;
+}
+
+function drawTB() {
+  const el = document.getElementById('game'); if (!el) return;
+  const tb = TB(); const q = tb.qs[tb.qs.length - 1];
+  const n = tb.qs.length || 1;
+  const t = G.totals(game);
+  el.className = 'game tb';
+  el.innerHTML = `
+    <div class="tb-head"><b data-fit="12">كسر التعادل: اعرف اللاعب من مسيرته</b><span data-fit="9">السؤال ${n} · أول من يفوز بسؤالين يفوز باللعبة · نادٍ جديد كل ٣ ثوانٍ</span></div>
+    <div class="tb-comps">${tb.comps.map(i => { const c = comp(i); const w = tb.wins[i]; return `<div class="tb-c" style="--c:${c.color}">
+      <img src="${esc(avSrc(c.avatar, c.color) || SIL(c.color))}" alt=""><div class="tb-c-t"><b data-fit="9" data-fit-group="tbn">${esc(c.name)}</b><small>${t[i].score} نقطة</small></div>
+      <span class="wins" aria-label="${w} من 2">${[0, 1].map(k => `<i class="${k < w ? 'on' : ''}"></i>`).join('')}</span></div>`; }).join('')}</div>
+    <div class="tb-player ${q?.revealed ? 'rev' : ''}">${q?.revealed
+      ? `${playerImg(q.image, q.nameAr)}<div><small>اللاعب هو</small><b data-fit="12">${esc(q.nameAr || q.nameEn)}</b></div>`
+      : `<span class="mys">?</span><div><small>${q ? `مسيرته: ${q.steps.length} محطات` : 'اضغط «ابدأ السؤال»'}</small><b data-fit="12">من هو اللاعب؟</b></div>`}</div>
+    <div class="tb-steps" style="--n:${q ? q.steps.length : 0}">${q ? q.steps.map((st, k) => stepHTML(st, k, q.revealed || k < q.shown)).join('') : ''}</div>`;
+  layoutSteps(el.querySelector('.tb-steps'));
+  drawTBDock();
+  fitText(el);
+}
+
+// choose columns so the tiles are as big as possible in the space left
+function layoutSteps(box) {
+  if (!box) return;
+  const n = box.children.length; if (!n) return;
+  const w = box.clientWidth, h = box.clientHeight; let best = 1, bestS = 0;
+  for (let c = 1; c <= n; c++) { const r = Math.ceil(n / c); const s = Math.min(w / c, h / r * 1.05); if (s > bestS) { bestS = s; best = c; } }
+  box.style.setProperty('--cols', best); box.style.setProperty('--rows', Math.ceil(n / best));
+}
+addEventListener('resize', () => layoutSteps(document.querySelector('.tb-steps')));
+
+function drawTBDock(msg) {
+  const d = document.getElementById('dock'); if (!d) return;
+  const tb = TB(); const q = curQ();
+  let hint, btns;
+  if (msg) { hint = msg; btns = ''; }
+  else if (!q) { hint = tb.qs.length ? 'جاهزون للسؤال التالي؟' : 'تعادل! الآن سؤال كسر التعادل'; btns = `<button class="btn primary" id="tb-start">ابدأ السؤال ${tb.qs.length + 1}</button>`; }
+  else if (!q.revealed) { hint = q.shown < q.steps.length ? `المحطة ${q.shown} من ${q.steps.length} — من يعرف اللاعب يقوله` : 'ظهرت المسيرة كاملة — من هو؟'; btns = `<button class="btn" id="tb-pause">${game.paused ? 'متابعة' : 'إيقاف'}</button><button class="btn primary" id="tb-reveal">كشف اللاعب</button>`; }
+  else { hint = 'من عرف اللاعب أولاً؟'; btns = tb.comps.map(i => `<button class="btn tb-win" style="--c:${comp(i).color}" data-w="${i}"><span data-fit="9" data-fit-group="tbw">${esc(comp(i).name)}</span></button>`).join('') + `<button class="btn ghost" data-w="-1">لا أحد</button>`; }
+  const deciding = q && q.revealed;
+  d.innerHTML = `<div class="in ${deciding ? 'decide-row' : ''}">${deciding ? '' : `<button class="btn sm ghost" id="g-menu" aria-label="قائمة المقدم">☰</button>${isStandalone() ? '' : `<button class="btn sm ghost" id="g-fs" aria-label="ملء الشاشة">⛶</button>`}`}<span class="hint" data-fit="9">${esc(hint)}</span>${btns}</div>`;
+  d.querySelector('#g-menu') && (d.querySelector('#g-menu').onclick = menu);
+  d.querySelector('#g-fs') && (d.querySelector('#g-fs').onclick = toggleFull);
+  d.querySelector('#tb-start') && (d.querySelector('#tb-start').onclick = () => tbNewQuestion());
+  d.querySelector('#tb-pause') && (d.querySelector('#tb-pause').onclick = () => { game.paused = !game.paused; save(); drawTBDock(); });
+  d.querySelector('#tb-reveal') && (d.querySelector('#tb-reveal').onclick = () => { stopTBTimer(); const q2 = curQ(); q2.revealed = true; game.paused = false; save(); sfx('yes'); draw(); });
+  d.querySelectorAll('[data-w]').forEach(b => b.onclick = () => tbDecide(+b.dataset.w));
+  fitText(d);
+}
+
+function tbDecide(w) {
+  const tb = TB(); const q = curQ(); if (!q) return;
+  q.winner = w;
+  if (w >= 0) { tb.wins[w]++; sfx('treble'); confetti(1500); } else sfx('no');
+  if (w >= 0 && tb.wins[w] >= 2) {
+    tb.winner = w; tb.done = true; save();
+    drawTB(); drawTBDock(`${comp(w).name} فاز بكسر التعادل!`);
+    setTimeout(() => finish(), 2600);
+    return;
+  }
+  save(); draw();
 }

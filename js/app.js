@@ -1,15 +1,15 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate } from './util.js?v=202612181249';
-import * as db from './db.js?v=202612181249';
-import * as G from './game.js?v=202612181249';
-import * as wd from './wikidata.js?v=202612181249';
-import * as repo from './repo.js?v=202612181249';
-import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612181249';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612181249';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612181249';
+import { esc, toast, fmtDate } from './util.js?v=202612181502';
+import * as db from './db.js?v=202612181502';
+import * as G from './game.js?v=202612181502';
+import * as wd from './wikidata.js?v=202612181502';
+import * as repo from './repo.js?v=202612181502';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612181502';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612181502';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612181502';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612181249';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612181502';
 
 let game = null;
 const ctx = {
@@ -63,7 +63,7 @@ async function mountHome() {
   <div class="home-head"><h2>مين لعب في <em>الثلاثة</em>؟</h2><p>كل متسابق يختار نادياً، ثم يذكر كل واحد لاعباً لعب للأندية الثلاثة.</p></div>
   <div class="comps">${G.COLORS.map((c, i) => `
     <div class="comp-card" style="--c:${c.hex}">
-      <span class="tag" data-fit="9">المتسابق ${i + 1} · ${c.name}</span>
+      <span class="tag" data-fit="9">المتسابق ${i + 1}</span>
       <div class="av"><img id="av${i}" src="${esc(avatarSrc(setup.avatars[i], c.hex) || SIL(c.hex))}" alt=""></div>
       <input type="text" id="nm${i}" data-fitin maxlength="18" placeholder="الاسم" value="${esc(setup.names[i])}" aria-label="اسم المتسابق ${i + 1}">
       <div class="acts"><button class="btn" data-reroll="${i}">حيوان آخر</button><label class="btn ghost" style="cursor:pointer">صورة<input type="file" accept="image/*" data-av="${i}" hidden></label></div>

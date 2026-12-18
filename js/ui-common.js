@@ -1,5 +1,5 @@
 // Shared screen pieces: modal, images with safe fallbacks, sounds, confetti.
-import { esc, initials } from './util.js?v=202612181249';
+import { esc, initials } from './util.js?v=202612181502';
 
 export const SIL = c => 'data:image/svg+xml;utf8,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><circle cx="50" cy="36" r="20" fill="${c || '#5a7a64'}"/><path d="M12 108c2-28 18-42 38-42s36 14 38 42z" fill="${c || '#5a7a64'}"/></svg>`);
@@ -178,15 +178,35 @@ export function sfx(kind, { force, id } = {}) {
 // Elements with data-fit="<min px>" shrink their font until the whole text is visible
 // inside their box (nothing cut off, no "…").
 export function fitText(root = document) {
-  root.querySelectorAll('[data-fit]').forEach(el => {
+  const els = [...root.querySelectorAll('[data-fit]')];
+  els.forEach(el => {
     el.style.fontSize = '';
     if (!el.clientWidth) return;
     let fs = parseFloat(getComputedStyle(el).fontSize); const min = +el.dataset.fit || 9; let n = 0;
-    // Arabic fonts (Cairo) draw taller than their line box, which adds a little "overflow" below
-    // even when the text fits; only a real extra line (≥ ~1 line) or real width overflow counts.
-    const over = () => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + fs * .7;
-    while (over() && fs > min && n++ < 60) { fs -= .5; el.style.fontSize = fs + 'px'; }
+    while (overflows(el) && fs > min && n++ < 60) { fs -= .5; el.style.fontSize = fs + 'px'; }
   });
+  // same-kind labels (e.g. the three names) share one size so they look even
+  const groups = {};
+  els.forEach(el => { const g = el.dataset.fitGroup; if (g && el.clientWidth) (groups[g] = groups[g] || []).push(el); });
+  Object.values(groups).forEach(list => {
+    const m = Math.min(...list.map(el => parseFloat(getComputedStyle(el).fontSize)));
+    list.forEach(el => { el.style.fontSize = m + 'px'; });
+  });
+}
+// true when the text needs more room than its box: wider than the box, or more lines than fit.
+// (Lines are counted from the text itself, because Arabic fonts draw taller than their line box.)
+function overflows(el) {
+  if (el.scrollWidth > el.clientWidth + 1) return true;
+  const cs = getComputedStyle(el);
+  const fs = parseFloat(cs.fontSize); const lh = parseFloat(cs.lineHeight) || fs * 1.2;
+  const avail = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const r = document.createRange(); r.selectNodeContents(el);
+  const rects = [...r.getClientRects()].filter(q => q.width > .5 && q.height > .5);
+  if (!rects.length) return false;
+  const top = Math.min(...rects.map(q => q.top)), bottom = Math.max(...rects.map(q => q.bottom));
+  const first = Math.max(...rects.map(q => q.height));
+  const lines = Math.max(1, Math.round((bottom - top - first) / lh) + 1);
+  return lines * lh > avail + Math.max(2, lh * .25);
 }
 // shrink an input's font so its whole value is visible
 let measureCv;

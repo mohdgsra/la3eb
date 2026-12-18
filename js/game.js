@@ -1,5 +1,5 @@
 // Game rules and state (no screen code here).
-import { uid } from './util.js?v=202612181249';
+import { uid } from './util.js?v=202612181502';
 
 export const COLORS = [
   { key: 'orange', name: 'برتقالي', hex: '#ff8a1f' },
@@ -82,9 +82,10 @@ export function totals(g) {
 
 export function ranking(g) {
   const t = totals(g);
-  const order = t.map((x, i) => ({ i, ...x })).sort((a, b) => b.score - a.score);
-  let rank = 0, prev = null;
-  order.forEach((o, k) => { if (o.score !== prev) { rank = k + 1; prev = o.score; } o.rank = rank; });
+  const tw = g.tiebreak?.winner ?? -1;   // the tie-break winner goes above the others on the same score
+  const order = t.map((x, i) => ({ i, ...x })).sort((a, b) => b.score - a.score || (b.i === tw) - (a.i === tw));
+  let rank = 0;
+  order.forEach((o, k) => { const p = order[k - 1]; if (!p || o.score !== p.score || p.i === tw) rank = k + 1; o.rank = rank; });
   return order;
 }
 
@@ -104,7 +105,7 @@ export function roundOutcome(g, r) {
 export function finalOutcome(g) {
   const rk = ranking(g);
   const top = rk.filter(x => x.rank === 1);
-  return { ranking: rk, tie: top.length > 1, winners: top.map(x => x.i) };
+  return { ranking: rk, tie: top.length > 1, winners: top.map(x => x.i), tiebreakWon: g.tiebreak?.winner != null };
 }
 
 export function usedPlayerIds(g) {
