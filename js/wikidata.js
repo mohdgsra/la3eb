@@ -2,7 +2,7 @@
 // Sources: Wikidata (career, appearances, identity), Wikipedia (club crests, articles),
 // Wikimedia Commons (player photos, flags). All are free public APIs with CORS, no keys.
 
-import { norm, hasArabic } from './util.js?v=202612181206';
+import { norm, hasArabic } from './util.js?v=202612181208';
 
 const WDQS = 'https://query.wikidata.org/sparql';
 const WDAPI = 'https://www.wikidata.org/w/api.php';
@@ -114,7 +114,7 @@ export async function playerSummaries(ids) {
         nationality: r.natAr || r.natEn || '', flag: r.flag ? commonsThumb(r.flag, 40) : '', desc: r.descAr || r.descEn || '', fame: +r.sl || 0, enwiki: r.enw || '', clubs: [] };
       map.set(id, o);
     }
-    if (r.club && !NATIONAL_RE.test(r.clubEn || '')) {
+    if (r.club && !NATIONAL_RE.test(r.clubEn || '') && r.apps !== '0') {
       const cid = qidOf(r.club);
       if (!o.clubs.some(c => c.id === cid && c.end === (r.end || ''))) o.clubs.push({ id: cid, ar: r.clubAr || r.clubEn || cid, en: r.clubEn || '', end: r.end || '', apps: r.apps });
     }

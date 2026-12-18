@@ -1,10 +1,10 @@
 // Smart memory: database first, internet second, then save what was verified.
-import * as db from './db.js?v=202612181206';
-import * as wd from './wikidata.js?v=202612181206';
-import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181206';
+import * as db from './db.js?v=202612181208';
+import * as wd from './wikidata.js?v=202612181208';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181208';
 const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
 const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
-import { matchScore, norm } from './util.js?v=202612181206';
+import { matchScore, norm } from './util.js?v=202612181208';
 
 const STALE_DAYS = 30;
 const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > STALE_DAYS;
@@ -55,7 +55,7 @@ export async function searchPlayersLocal(q, limit = 12) {
   const list = await localPlayers();
   const savedIds = new Set(list.map(p => p.id));
   const fam = (await famousIndex()).filter(x => !savedIds.has(x.id))
-    .map(x => ({ x, s: matchScore(q, [x.nameAr, x.nameEn]) })).filter(r => r.s >= 60).sort((a, b) => b.s - a.s).slice(0, 8).map(r => ({ ...r.x, saved: false }));
+    .map(x => ({ x, s: matchScore(q, [x.nameAr, x.nameEn]) })).filter(r => r.s >= 60).sort((a, b) => b.s - a.s).slice(0, 8).map(r => ({ ...r.x, saved: false, famous: true }));
   return [...list.map(p => ({ p, s: matchScore(q, [p.nameAr, p.nameEn, ...(p.aliasesAr || []), ...(p.aliasesEn || []), ...(p.aliasesOther || []), ...(p.customAliases || [])]) }))
     .filter(x => x.s >= 55).sort((a, b) => b.s - a.s).slice(0, limit).map(x => toCard(x.p)), ...fam].slice(0, limit + 6);
 }

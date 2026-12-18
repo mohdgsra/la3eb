@@ -338,3 +338,5 @@ body.in-game .dock .btn{min-height:clamp(38px,6vh,48px)}
 @media (min-width:1600px) and (orientation:landscape){ html{font-size:18px} }
 
 .dock .hint .banner{position:static;transform:none;display:inline-block;margin:0;font-size:clamp(12px,2.2vh,17px);white-space:normal;max-width:100%}
+
+.res .t b .badge{display:inline-flex;vertical-align:middle}

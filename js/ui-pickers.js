@@ -1,10 +1,10 @@
 // Search pop-ups used by the game: pick a player, pick a club.
-import { esc, debounce, year, toast } from './util.js?v=202612181206';
-import * as repo from './repo.js?v=202612181206';
-import * as db from './db.js?v=202612181206';
-import { isOnline } from './wikidata.js?v=202612181206';
-import { modal, playerImg, logoImg } from './ui-common.js?v=202612181206';
-import { LEAGUE_ORDER, PRESET_CLUBS } from './clubs.js?v=202612181206';
+import { esc, debounce, year, toast } from './util.js?v=202612181208';
+import * as repo from './repo.js?v=202612181208';
+import * as db from './db.js?v=202612181208';
+import { isOnline } from './wikidata.js?v=202612181208';
+import { modal, playerImg, logoImg } from './ui-common.js?v=202612181208';
+import { LEAGUE_ORDER, PRESET_CLUBS } from './clubs.js?v=202612181208';
 const PRESET_IDS = new Set(PRESET_CLUBS.map(c => c.id));
 
 const SEARCH_ICON = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>';
@@ -14,7 +14,7 @@ export function playerRow(x) {
   const clubs = (x.clubNames || []).length ? 'الأندية: ' + x.clubNames.join('، ') : '';
   return `<button class="res" data-id="${esc(x.id)}">
     ${playerImg(x.image, x.nameAr || x.nameEn)}
-    <span class="t"><b>${esc(x.nameAr || x.nameEn)}${x.saved ? ' <span class="badge ok">محفوظ</span>' : x.fame ? ' <span class="badge info">مشهور</span>' : ''}</b>
+    <span class="t"><b>${esc(x.nameAr || x.nameEn)}${x.saved ? ' <span class="badge ok">محفوظ</span>' : x.famous ? ' <span class="badge info">مشهور</span>' : ''}</b>
     <span>${x.nameEn && x.nameAr ? `<bdi>${esc(x.nameEn)}</bdi> · ` : ''}${x.flag ? `<img class="flag" src="${esc(x.flag)}" alt="" referrerpolicy="no-referrer">` : ''}${esc(x.nationality || '')}${x.dob ? ` · مواليد ${esc(year(x.dob))}` : ''}</span>
     <span>${esc(club)}</span>${clubs ? `<span>${esc(clubs)}</span>` : ''}</span></button>`;
 }

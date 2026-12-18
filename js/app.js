@@ -1,15 +1,15 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate } from './util.js?v=202612181206';
-import * as db from './db.js?v=202612181206';
-import * as G from './game.js?v=202612181206';
-import * as wd from './wikidata.js?v=202612181206';
-import * as repo from './repo.js?v=202612181206';
-import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612181206';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612181206';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612181206';
+import { esc, toast, fmtDate } from './util.js?v=202612181208';
+import * as db from './db.js?v=202612181208';
+import * as G from './game.js?v=202612181208';
+import * as wd from './wikidata.js?v=202612181208';
+import * as repo from './repo.js?v=202612181208';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612181208';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612181208';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612181208';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, SOUND_FILES, sfx } from './ui-common.js?v=202612181206';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, SOUND_FILES, sfx } from './ui-common.js?v=202612181208';
 
 let game = null;
 const ctx = {
