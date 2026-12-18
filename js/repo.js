@@ -1,10 +1,10 @@
 // Smart memory: database first, internet second, then save what was verified.
-import * as db from './db.js?v=202612182046';
-import * as wd from './wikidata.js?v=202612182046';
-import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612182046';
+import * as db from './db.js?v=202612182049';
+import * as wd from './wikidata.js?v=202612182049';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612182049';
 const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
 const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
-import { matchScore, norm } from './util.js?v=202612182046';
+import { matchScore, norm } from './util.js?v=202612182049';
 
 const STALE_DAYS = 30;
 const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > (p.bundled ? 120 : STALE_DAYS);
@@ -295,6 +295,10 @@ export async function loadTrioIndex() {
   if (trioIdx?.length) return trioIdx;
   const preset = new Set(PRESET_CLUBS.map(c => c.id));
   const clean = list => (list || []).map(e => ({ ...e, cs: e.cs.filter(c => preset.has(c)) })).filter(e => e.cs.length >= 3);
+  // the bundled database is local and fast: wait for it instead of the slow online query
+  if (bundleLoading) await bundleLoading;
+  if (!(await bundle()) && !(await db.getMeta('bundleVersion'))) await Promise.race([loadBundledDB(), new Promise(r => setTimeout(r, 6000))]);
+  if (trioIdx?.length) return trioIdx;
   const bd = await bundle();
   if (bd) {
     const local = [];
@@ -308,12 +312,13 @@ export async function loadTrioIndex() {
   const saved = clean(await db.getMeta('trioIndex'));
   if (saved.length && at && (Date.now() - new Date(at)) / 864e5 < 14) return (trioIdx = saved);
   if (!wd.isOnline() || Date.now() - trioFailedAt < 20000) return saved;
-  trioLoading = trioLoading || wd.trioIndex(PRESET_CLUBS.map(c => c.id)).then(async list => {
-    if (list.length) { trioIdx = list; await db.setMeta('trioIndex', list); await db.setMeta('trioIndex_at', new Date().toISOString()); }
+  if (trioLoading) return Promise.race([trioLoading, new Promise(r => setTimeout(() => r(saved), 10000))]);
+  trioLoading = wd.trioIndex(PRESET_CLUBS.map(c => c.id)).then(async list => {
+    if (list.length) { if (!B) trioIdx = list; await db.setMeta('trioIndex', list); await db.setMeta('trioIndex_at', new Date().toISOString()); }
     else trioFailedAt = Date.now();
     return list.length ? list : saved;
   }).catch(() => { trioFailedAt = Date.now(); return saved; }).finally(() => { trioLoading = null; });
-  return trioLoading;
+  return Promise.race([trioLoading, new Promise(r => setTimeout(() => r(saved), 10000))]);
 }
 
 // Three random famous clubs that at least one real player played for

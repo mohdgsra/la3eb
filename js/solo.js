@@ -1,12 +1,12 @@
 // Solo challenge: three random clubs, name a player who played for all three.
 // Every correct answer adds to the streak; a wrong answer ends the run.
-import { esc, toast } from './util.js?v=202612182046';
-import * as repo from './repo.js?v=202612182046';
-import * as db from './db.js?v=202612182046';
-import { PRESET_CLUBS } from './clubs.js?v=202612182046';
-import { pickPlayer } from './ui-pickers.js?v=202612182046';
-import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612182046';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612182046';
+import { esc, toast } from './util.js?v=202612182049';
+import * as repo from './repo.js?v=202612182049';
+import * as db from './db.js?v=202612182049';
+import { PRESET_CLUBS } from './clubs.js?v=202612182049';
+import { pickPlayer } from './ui-pickers.js?v=202612182049';
+import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612182049';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612182049';
 
 const SKIPS = 3;            // «تغيير الأندية» per run
 const LIVES = 3;            // wrong answers allowed in «أكبر عدد»
@@ -56,7 +56,8 @@ function chooseMode(first = false, canContinue = false) {
 export function unmountSolo() { document.body.classList.remove('in-game'); stopSounds(); }
 
 async function nextQuestion(skip = false) {
-  if (busy) return; busy = true;
+  if (busy) { if (skip) toast('لحظة… جاري اختيار الأندية'); return; }
+  busy = true;
   if (skip) { run.skips--; }
   run.q = null; draw(); drawDock(M().n === 2 ? '🎲 جاري اختيار ناديين…' : '🎲 جاري اختيار ثلاثة أندية…');
   try {
