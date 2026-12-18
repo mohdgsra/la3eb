@@ -1,15 +1,15 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate } from './util.js';
-import * as db from './db.js';
-import * as G from './game.js';
-import * as wd from './wikidata.js';
-import * as repo from './repo.js';
-import { mountGame, unmountGame, mountResults } from './ui-game.js';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js';
+import { esc, toast, fmtDate } from './util.js?v=202612181205';
+import * as db from './db.js?v=202612181205';
+import * as G from './game.js?v=202612181205';
+import * as wd from './wikidata.js?v=202612181205';
+import * as repo from './repo.js?v=202612181205';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612181205';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612181205';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612181205';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti } from './ui-common.js';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, SOUND_FILES, sfx } from './ui-common.js?v=202612181205';
 
 let game = null;
 const ctx = {
@@ -114,7 +114,7 @@ async function mountHome() {
     if (new Set(names).size < 3) return toast('اكتب أسماء مختلفة للمتسابقين', 'bad');
     const g = G.newGame({ names, avatars: setup.avatars, mode: setup.mode, rounds: setup.rounds, scoring: setup.scoring });
     g.queue = (await db.getMeta('pendingQueue')) || []; await db.setMeta('pendingQueue', []);
-    game = g; await ctx.save(g); location.hash = '#game';
+    game = g; await ctx.save(g); location.hash = '#game'; sfx('round');
   };
 }
 
@@ -168,7 +168,9 @@ async function mountSettings() {
     ${db.cloud.cfg ? (db.cloud.session ? `<p>مسجّل الدخول: <b dir="ltr">${esc(db.cloud.session.user?.email || '')}</b></p><div class="row"><button class="btn" id="sb-sync">مزامنة الآن</button><button class="btn ghost" id="sb-out">تسجيل الخروج</button></div>` :
       `<h3 style="margin-top:16px">دخول المقدم (للحفظ أونلاين)</h3><label class="f">البريد</label><input type="email" id="sb-em" dir="ltr" autocomplete="username"><label class="f">كلمة المرور</label><input type="password" id="sb-pw" dir="ltr" autocomplete="current-password"><div class="row" style="margin-top:10px"><button class="btn primary" id="sb-in">دخول</button></div>`) : ''}
   </div>
-  <div class="panel"><h3>الصوت</h3><button class="chip ${isSound() ? 'on' : ''}" id="snd">${isSound() ? 'الصوت يعمل' : 'الصوت مغلق'}</button></div>
+  <div class="panel"><h3>الصوت</h3><div class="row"><button class="chip ${isSound() ? 'on' : ''}" id="snd">${isSound() ? 'الصوت يعمل' : 'الصوت مغلق'}</button>
+    <button class="btn sm" data-try="yes">جرّب: صحيح</button><button class="btn sm" data-try="no">جرّب: خطأ</button><button class="btn sm" data-try="treble">جرّب: ثلاثية</button><button class="btn sm" data-try="round">جرّب: صافرة</button><button class="btn sm" data-try="win">جرّب: الفوز</button></div>
+    <p class="muted small">الأصوات من Wikimedia Commons:</p><ul class="src-list">${Object.values(SOUND_FILES).map(f => `<li><a href="${f.page}" target="_blank" rel="noopener">${esc(f.credit)}</a></li>`).join('')}</ul></div>
   <div class="panel"><h3>مصادر المعلومات</h3><ul class="src-list">
     <li><b>Wikidata</b> — هوية اللاعب، المسيرة، عدد المباريات الرسمية مع كل نادٍ، الإعارات، الجنسية، تاريخ الميلاد.</li>
     <li><b>ويكيبيديا</b> — شعارات الأندية (صورة صندوق المعلومات) وروابط المقالات.</li>
@@ -191,6 +193,7 @@ async function mountSettings() {
     } catch (e) { toast('فشل: ' + e.message, 'bad'); }
   });
   view.querySelector('#snd').onclick = () => { setSound(!isSound()); mountSettings(); };
+  view.querySelectorAll('[data-try]').forEach(b => b.onclick = () => sfx(b.dataset.try));
 }
 
 // ---------- start ----------

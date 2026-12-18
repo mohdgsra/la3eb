@@ -1,12 +1,12 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle } from './util.js';
-import * as G from './game.js';
-import * as repo from './repo.js';
-import * as db from './db.js';
-import { PRESET_CLUBS } from './clubs.js';
-import { pickPlayer, pickClub } from './ui-pickers.js';
-import { avatarSrc as avSrc } from './avatar.js';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON } from './ui-common.js';
+import { esc, toast, shuffle } from './util.js?v=202612181205';
+import * as G from './game.js?v=202612181205';
+import * as repo from './repo.js?v=202612181205';
+import * as db from './db.js?v=202612181205';
+import { PRESET_CLUBS } from './clubs.js?v=202612181205';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181205';
+import { avatarSrc as avSrc } from './avatar.js?v=202612181205';
+import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds } from './ui-common.js?v=202612181205';
 
 let ctx, game, lastTotals = null, busy = false;
 
@@ -17,6 +17,7 @@ export function mountGame(view, c) {
   document.body.classList.add('in-game');
   lastTotals = G.totals(game).map(t => t.score);
   view.innerHTML = `<div class="game" id="game"></div><div class="dock" id="dock"></div>`;
+  preloadSounds();
   draw();
   autoPrompt();
 }
@@ -237,7 +238,10 @@ function reveal(i) {
   if (r.type === 'clubs3') a.checks.forEach((c, k) => { if (c) c.delay = k * 280; });
   save(); draw();
   const yes = r.type === 'clubs3' ? a.checks.filter(c => c?.result === 'yes').length : (a.result === 'yes' ? 1 : 0);
-  if (r.type === 'clubs3' && yes === 3) { sfx('treble'); confetti(1600); } else sfx(yes ? 'yes' : 'no');
+  // one sound per mark, timed with the ✓/✗ flip animation
+  if (r.type === 'clubs3') a.checks.forEach((c, k) => c && c.result !== 'uncertain' && setTimeout(() => sfx(c.result === 'yes' ? 'yes' : 'no'), k * 280 + 120));
+  else sfx(yes ? 'yes' : 'no');
+  if (r.type === 'clubs3' && yes === 3) setTimeout(() => { sfx('treble'); confetti(1600); }, 950);
   setTimeout(() => r.type === 'clubs3' && a.checks.forEach(c => c && delete c.delay), 1200);
 }
 
@@ -310,7 +314,7 @@ async function nextRound() {
   const r = R();
   if (!G.isRoundComplete(r) && !(await confirmBox('لم تنتهِ الجولة بعد. الانتقال للجولة التالية؟'))) return;
   if (game.round >= game.totalRounds) return finish();
-  game.round++; G.current(game); save(); draw(); autoPrompt();
+  game.round++; G.current(game); save(); draw(); autoPrompt(); sfx('round');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

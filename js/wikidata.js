@@ -2,7 +2,7 @@
 // Sources: Wikidata (career, appearances, identity), Wikipedia (club crests, articles),
 // Wikimedia Commons (player photos, flags). All are free public APIs with CORS, no keys.
 
-import { norm, hasArabic } from './util.js';
+import { norm, hasArabic } from './util.js?v=202612181205';
 
 const WDQS = 'https://query.wikidata.org/sparql';
 const WDAPI = 'https://www.wikidata.org/w/api.php';
@@ -48,7 +48,8 @@ async function getJSON(url, { timeout = 20000, tries = 2 } = {}) {
 }
 
 export async function sparql(q) {
-  const compact = q.replace(/\s+/g, ' ').replace(/ ?([{}().,;=]) ?/g, '$1').trim();
+  // keep the space before '.', because a dot right after a name like wd:Q5 would join it to the next word
+  const compact = q.replace(/\s+/g, ' ').replace(/ ?([{}(),;=]) ?/g, '$1').replace(/\.(?=[A-Za-z?])/g, '. ').trim();
   const j = await getJSON(WDQS + '?format=json&query=' + encodeURIComponent(compact), { timeout: 30000 });
   return j.results.bindings.map(b => {
     const o = {};
@@ -102,7 +103,6 @@ export async function playerSummaries(ids) {
     OPTIONAL{?p wdt:P569 ?dob} OPTIONAL{?p wdt:P18 ?img} OPTIONAL{?p wikibase:sitelinks ?sl} OPTIONAL{?w schema:about ?p; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?enw}
     OPTIONAL{?p wdt:P1532|wdt:P27 ?nat. OPTIONAL{?nat rdfs:label ?natAr FILTER(lang(?natAr)="ar")} OPTIONAL{?nat rdfs:label ?natEn FILTER(lang(?natEn)="en")} OPTIONAL{?nat wdt:P41 ?flag}}
     OPTIONAL{?p p:P54 ?st. ?st ps:P54 ?club. OPTIONAL{?st pq:P582 ?end} OPTIONAL{?st pq:P580 ?start} OPTIONAL{?st pq:P1350 ?apps}
-      FILTER NOT EXISTS {?club wdt:P31 wd:Q6979593} FILTER NOT EXISTS {?club wdt:P31 wd:Q135408445}
       OPTIONAL{?club rdfs:label ?clubAr FILTER(lang(?clubAr)="ar")} OPTIONAL{?club rdfs:label ?clubEn FILTER(lang(?clubEn)="en")}}
   }`);
   const map = new Map();
@@ -114,7 +114,7 @@ export async function playerSummaries(ids) {
         nationality: r.natAr || r.natEn || '', flag: r.flag ? commonsThumb(r.flag, 40) : '', desc: r.descAr || r.descEn || '', fame: +r.sl || 0, enwiki: r.enw || '', clubs: [] };
       map.set(id, o);
     }
-    if (r.club) {
+    if (r.club && !NATIONAL_RE.test(r.clubEn || '')) {
       const cid = qidOf(r.club);
       if (!o.clubs.some(c => c.id === cid && c.end === (r.end || ''))) o.clubs.push({ id: cid, ar: r.clubAr || r.clubEn || cid, en: r.clubEn || '', end: r.end || '', apps: r.apps });
     }

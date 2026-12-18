@@ -1,5 +1,5 @@
 // Shared screen pieces: modal, images with safe fallbacks, sounds, confetti.
-import { esc, initials } from './util.js';
+import { esc, initials } from './util.js?v=202612181205';
 
 export const SIL = c => 'data:image/svg+xml;utf8,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><circle cx="50" cy="36" r="20" fill="${c || '#5a7a64'}"/><path d="M12 108c2-28 18-42 38-42s36 14 38 42z" fill="${c || '#5a7a64'}"/></svg>`);
@@ -66,24 +66,73 @@ export function confirmBox(msg, { ok = 'تأكيد', danger = false } = {}) {
 }
 
 // ---------- sound ----------
+// Real recorded sounds from Wikimedia Commons (free licences, credited in Settings),
+// with a small synthesized fallback if a file cannot load.
+const C = 'https://upload.wikimedia.org/wikipedia/commons/transcoded/';
+export const SOUND_FILES = {
+  whistle: { url: C + '7/7d/218318_splicesound_referee-whistle-blow-gymnasium.wav/218318_splicesound_referee-whistle-blow-gymnasium.wav.mp3', dur: 1.6, vol: .6,
+    credit: 'Referee whistle – SpliceSound (CC0)', page: 'https://commons.wikimedia.org/wiki/File:218318_splicesound_referee-whistle-blow-gymnasium.wav' },
+  buzzer: { url: C + '5/55/Buzzer.wav/Buzzer.wav.mp3', dur: 1.2, vol: .45,
+    credit: 'Buzzer – David Pride (CC0)', page: 'https://commons.wikimedia.org/wiki/File:Buzzer.wav' },
+  cheer: { url: C + '1/1b/Clapping_hurray_%28cropped%29.oga/Clapping_hurray_%28cropped%29.oga.mp3', dur: 4, vol: .8,
+    credit: 'Clapping hurray – Starlite (public domain)', page: 'https://commons.wikimedia.org/wiki/File:Clapping_hurray_(cropped).oga' },
+  stadium: { url: C + '9/94/F1-Race-Crowd-Applause-Air-Horns.wav/F1-Race-Crowd-Applause-Air-Horns.wav.mp3', dur: 9, vol: .8,
+    credit: 'Crowd applause and air horns – WebbFilmsUK (CC BY 4.0)', page: 'https://commons.wikimedia.org/wiki/File:F1-Race-Crowd-Applause-Air-Horns.wav' },
+};
 let actx, soundOn = true;
 try { soundOn = localStorage.getItem('trio_sound') !== '0'; } catch {}
 export function setSound(v) { soundOn = v; try { localStorage.setItem('trio_sound', v ? '1' : '0'); } catch {} }
 export function isSound() { return soundOn; }
-export function sfx(kind) {
-  if (!soundOn) return;
+
+const audios = {};
+function audioFor(key) {
+  if (audios[key] !== undefined) return audios[key];
+  try { const a = new Audio(); a.preload = 'auto'; a.src = SOUND_FILES[key].url; a.onerror = () => { audios[key] = null; }; audios[key] = a; }
+  catch { audios[key] = null; }
+  return audios[key];
+}
+export function preloadSounds() { Object.keys(SOUND_FILES).forEach(audioFor); }
+
+function playFile(key, { delay = 0 } = {}) {
+  const f = SOUND_FILES[key], base = audioFor(key);
+  if (!base) return false;
+  setTimeout(() => {
+    try {
+      const a = base.cloneNode(); a.volume = f.vol;
+      const p = a.play(); if (p && p.catch) p.catch(() => {});
+      // fade out and stop after the useful part
+      const stopAt = f.dur * 1000;
+      setTimeout(() => { let v = a.volume; const t = setInterval(() => { v -= .08; if (v <= 0) { clearInterval(t); a.pause(); } else a.volume = v; }, 60); }, stopAt);
+    } catch {}
+  }, delay);
+  return true;
+}
+
+function synth(kind) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    const seq = { yes: [[660, .08], [990, .14]], no: [[220, .18], [160, .2]], treble: [[523, .1], [659, .1], [784, .1], [1046, .3]], pick: [[880, .05]],
+    const seq = { yes: [[880, .07], [1320, .16]], no: [[220, .18], [160, .2]], treble: [[523, .1], [659, .1], [784, .1], [1046, .3]], pick: [[880, .05]],
       win: [[523, .15], [659, .15], [784, .15], [1046, .2], [784, .1], [1046, .5]], reveal: [[440, .05], [550, .05]] }[kind] || [[600, .05]];
     let t = actx.currentTime;
-    for (const [f, d] of seq) {
+    for (const [fq, d] of seq) {
       const o = actx.createOscillator(), g = actx.createGain();
-      o.type = kind === 'no' ? 'sawtooth' : 'triangle'; o.frequency.value = f;
-      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.type = kind === 'no' ? 'sawtooth' : 'triangle'; o.frequency.value = fq;
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.2, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d);
       o.connect(g).connect(actx.destination); o.start(t); o.stop(t + d + .02); t += d * .9;
     }
   } catch {}
+}
+
+export function sfx(kind) {
+  if (!soundOn) return;
+  switch (kind) {
+    case 'yes': synth('yes'); break;                                   // bright chime for each ✓
+    case 'no': if (!playFile('buzzer')) synth('no'); break;           // game-show buzzer for ✗
+    case 'treble': synth('treble'); playFile('cheer', { delay: 250 }); break; // 3/3: chime + crowd cheer
+    case 'round': if (!playFile('whistle')) synth('pick'); break;      // referee whistle: new round
+    case 'win': if (!playFile('stadium')) synth('win'); synth('win'); break; // final result: stadium crowd + air horns
+    default: synth(kind);
+  }
 }
 
 // ---------- confetti ----------
