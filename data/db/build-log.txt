@@ -1,0 +1,129 @@
+clubs: 41 big-five + 4 Saudi (foreigners only)
+Real Madrid: 654 players (total 654)
+FC Barcelona: 795 players (total 1409)
+Atlético Madrid: 581 players (total 1892)
+Sevilla: 417 players (total 2198)
+Valencia: 380 players (total 2465)
+Villarreal: 303 players (total 2669)
+Athletic Club: 351 players (total 2967)
+Real Betis: 436 players (total 3245)
+Real Sociedad: 338 players (total 3454)
+Manchester United: 567 players (total 3976)
+Manchester City: 520 players (total 4404)
+Liverpool: 564 players (total 4876)
+Chelsea: 512 players (total 5263)
+Arsenal: 590 players (total 5724)
+Tottenham Hotspur: 446 players (total 6035)
+Newcastle United: 391 players (total 6295)
+Aston Villa: 461 players (total 6582)
+Everton: 439 players (total 6825)
+West Ham United: 480 players (total 7080)
+Crystal Palace: 372 players (total 7274)
+Leicester City: 359 players (total 7441)
+Juventus: 662 players (total 7995)
+AC Milan: 595 players (total 8392)
+Inter Milan: 639 players (total 8790)
+AS Roma: 532 players (total 9067)
+Napoli: 409 players (total 9275)
+Lazio: 401 players (total 9447)
+Atalanta: 399 players (total 9608)
+Fiorentina: 525 players (total 9810)
+Bayern Munich: 405 players (total 10108)
+Borussia Dortmund: 335 players (total 10346)
+Bayer Leverkusen: 310 players (total 10556)
+RB Leipzig: 135 players (total 10645)
+Schalke 04: 343 players (total 10878)
+VfL Wolfsburg: 300 players (total 11087)
+Paris Saint-Germain: 448 players (total 11374)
+Marseille: 528 players (total 11691)
+Lyon: 390 players (total 11929)
+Monaco: 461 players (total 12155)
+Lille: 332 players (total 12337)
+Lens: 349 players (total 12549)
+Al Hilal: 103 players (total 12613)
+Al Nassr: 114 players (total 12690)
+Al Ittihad: 138 players (total 12775)
+Al Ahli: 107 players (total 12859)
+details 25/12859 · 2s
+details 525/12859 · 53s
+details 1025/12859 · 97s
+details 1525/12859 · 150s
+details 2025/12859 · 193s
+details 2525/12859 · 250s
+details 3025/12859 · 294s
+details 3525/12859 · 328s
+details 4025/12859 · 373s
+details 4525/12859 · 411s
+details 5025/12859 · 467s
+details 5525/12859 · 502s
+details 6025/12859 · 531s
+details 6525/12859 · 561s
+details 7025/12859 · 595s
+details 7525/12859 · 632s
+details 8025/12859 · 665s
+details 8525/12859 · 693s
+details 9025/12859 · 720s
+details 9525/12859 · 749s
+details 10025/12859 · 776s
+details 10525/12859 · 812s
+details 11025/12859 · 847s
+details 11525/12859 · 881s
+details 12025/12859 · 921s
+details 12525/12859 · 951s
+photos from Wikipedia for 3862 players
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+  photos batch failed: HTTP 429
+DONE: 12859 players in 9 files, 0 failed, 20 min
