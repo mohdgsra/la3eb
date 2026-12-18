@@ -1,0 +1,178 @@
+// Smart memory: database first, internet second, then save what was verified.
+import * as db from './db.js';
+import * as wd from './wikidata.js';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js';
+const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
+const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
+import { matchScore, norm } from './util.js';
+
+const STALE_DAYS = 30;
+const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > STALE_DAYS;
+
+let playersCache = null;
+export async function localPlayers() {
+  if (!playersCache) playersCache = await db.all('players');
+  return playersCache;
+}
+function cacheSet(p) { if (playersCache) { const i = playersCache.findIndex(x => x.id === p.id); if (i >= 0) playersCache[i] = p; else playersCache.push(p); } }
+export function invalidate() { playersCache = null; }
+
+export function playerKeys(p) { return wd.searchKeys(p); }
+
+// Full player record. Uses saved data; goes online only if missing, old, or asked.
+export async function getPlayer(id, { refresh = false } = {}) {
+  let p = await db.get('players', id);
+  if (p && !refresh && !isStale(p) && !p.partial) return p;
+  if (!wd.isOnline() && p) return p;
+  try {
+    const fresh = await wd.fetchPlayer(id);
+    if (!fresh.isFootballer && !(fresh.career || []).length) throw new Error('هذا العنصر ليس لاعب كرة قدم');
+    p = await db.savePlayer(fresh);
+    cacheSet(p);
+    ensureClubLogos(p).catch(() => {});
+    return p;
+  } catch (e) {
+    if (p) { p._staleWarning = true; return p; }
+    throw e;
+  }
+}
+
+// Local search (instant) + online search (if connected)
+// Famous players kept ready (name + photo) so they appear instantly, with photos, in every search.
+let famous = null;
+export async function famousIndex() { if (!famous) famous = (await db.getMeta('famousIndex')) || []; return famous; }
+export async function warmFamous(force = false) {
+  const at = await db.getMeta('famousIndex_at');
+  if (!force && at && (Date.now() - new Date(at)) / 864e5 < 14 && (await famousIndex()).length) return;
+  if (!wd.isOnline()) return;
+  const ids = await wd.famousPlayers({ limit: 400 });
+  const out = [];
+  for (let i = 0; i < ids.length; i += 60) out.push(...await wd.playerSummaries(ids.slice(i, i + 60)));
+  if (out.length) { famous = out; await db.setMeta('famousIndex', out); await db.setMeta('famousIndex_at', new Date().toISOString()); await db.setMeta('pool_all', ids); await db.setMeta('pool_all_at', new Date().toISOString()); }
+}
+
+export async function searchPlayersLocal(q, limit = 12) {
+  const list = await localPlayers();
+  const savedIds = new Set(list.map(p => p.id));
+  const fam = (await famousIndex()).filter(x => !savedIds.has(x.id))
+    .map(x => ({ x, s: matchScore(q, [x.nameAr, x.nameEn]) })).filter(r => r.s >= 60).sort((a, b) => b.s - a.s).slice(0, 8).map(r => ({ ...r.x, saved: false }));
+  return [...list.map(p => ({ p, s: matchScore(q, [p.nameAr, p.nameEn, ...(p.aliasesAr || []), ...(p.aliasesEn || []), ...(p.aliasesOther || []), ...(p.customAliases || [])]) }))
+    .filter(x => x.s >= 55).sort((a, b) => b.s - a.s).slice(0, limit).map(x => toCard(x.p)), ...fam].slice(0, limit + 6);
+}
+
+export function toCard(p) {
+  return {
+    id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, dob: p.dob, image: p.image?.url || p.image || '',
+    nationality: p.nationalities?.[0]?.ar || p.nationality || '', flag: p.nationalities?.[0]?.flag || p.flag || '',
+    currentClub: p.currentClub?.ar || (typeof p.currentClub === 'string' ? p.currentClub : ''), lastClub: !p.currentClub ? (p.lastClub?.ar || '') : '',
+    clubNames: (p.career || []).filter(t => t.kind === 'club' && t.status !== 'no_appearance').map(t => t.nameAr || t.nameEn).slice(0, 6),
+    saved: true, retired: p.retired,
+  };
+}
+
+export async function searchPlayersOnline(q) {
+  const list = await wd.searchPlayersOnline(q);
+  const saved = new Set((await localPlayers()).map(p => p.id));
+  return list.map(x => ({ ...x, saved: saved.has(x.id) }));
+}
+
+// ---------- verification used by the game ----------
+// returns { result: 'yes' | 'no' | 'uncertain', team, reason }
+export function checkPlayerClub(p, clubId) {
+  const manual = p.manual?.[clubId];
+  const team = (p.career || []).find(t => t.teamId === clubId) || (p.international || []).find(t => t.teamId === clubId);
+  if (manual) return { result: manual.value, team, reason: manual.value === 'yes' ? 'قرار المقدم (تمت المراجعة يدوياً)' : 'قرار المقدم (تمت المراجعة يدوياً)', manual: true };
+  if (!team) return { result: 'no', team: null, reason: 'النادي غير موجود في مسيرة اللاعب المسجلة' };
+  if (team.status === 'verified') return { result: 'yes', team, reason: `${team.apps} مباراة رسمية مع الفريق الأول${team.anyLoan ? ' (تشمل إعارة)' : ''}` };
+  if (team.status === 'no_appearance') return { result: 'no', team, reason: 'انضم للنادي لكن بدون أي مباراة رسمية مع الفريق الأول' };
+  return { result: 'uncertain', team, reason: 'النادي مسجل في مسيرته لكن عدد المباريات غير موثق — يحتاج قرار المقدم' };
+}
+
+export async function setManualDecision(playerId, clubId, value, note = '') {
+  const p = await db.get('players', playerId);
+  if (!p) return;
+  p.manual = p.manual || {};
+  const before = p.manual[clubId]?.value || null;
+  if (value) p.manual[clubId] = { value, at: new Date().toISOString(), note }; else delete p.manual[clubId];
+  await db.put('players', p); cacheSet(p);
+  await db.logEdit({ type: 'manual_decision', target: playerId, name: p.nameAr || p.nameEn, club: clubId, before, after: value, note });
+  return p;
+}
+
+// ---------- clubs ----------
+export async function getClub(id) {
+  let c = await db.get('clubs', id);
+  if (PRESET.has(id)) return { ...PRESET.get(id), ...(c?.customLogo ? { logo: c.customLogo } : {}), ...(c?.customAr ? { ar: c.customAr } : {}) };
+  if (c && c.logoCheckedAt) return c;
+  const preset = PRESET_CLUBS.find(x => x.id === id);
+  if (wd.isOnline()) {
+    try {
+      const [s] = await wd.clubSummaries([id]);
+      if (s) { c = { ...s, ...(preset || {}), logo: s.logo || '', logoSource: s.logoSource || '', logoCheckedAt: s.logoCheckedAt, ...(c?.customLogo ? { logo: c.customLogo } : {}) }; await db.put('clubs', c); return c; }
+    } catch { /* fall through */ }
+  }
+  return c || (preset ? { ...preset } : { id, ar: id, en: '' });
+}
+
+export async function getClubs(ids) {
+  const out = new Map(); const missing = [];
+  for (const id of ids) {
+    const c = await db.get('clubs', id);
+    if (PRESET.has(id)) out.set(id, { ...PRESET.get(id), ...(c?.customLogo ? { logo: c.customLogo } : {}) });
+    else if (c?.logoCheckedAt) out.set(id, c); else missing.push(id);
+  }
+  if (missing.length && wd.isOnline()) {
+    try {
+      const list = await wd.clubSummaries(missing);
+      for (const s of list) {
+        const preset = PRESET_CLUBS.find(x => x.id === s.id);
+        const c = { ...s, ...(preset || {}) };
+        await db.put('clubs', c, { sync: true }); out.set(s.id, c);
+      }
+    } catch { /* offline */ }
+  }
+  for (const id of ids) if (!out.has(id)) { const preset = PRESET_CLUBS.find(x => x.id === id); out.set(id, preset ? { ...preset } : { id, ar: id }); }
+  return out;
+}
+
+export async function presetClubs() {
+  const saved = new Map((await db.all('clubs')).map(c => [c.id, c]));
+  return PRESET_CLUBS.map(c => ({ ...PRESET.get(c.id), ...(saved.get(c.id)?.customLogo ? { logo: saved.get(c.id).customLogo } : {}) }));
+}
+
+export async function searchClubs(q) {
+  const saved = await db.all('clubs');
+  const pool = new Map();
+  for (const c of [...saved, ...PRESET.values()]) pool.set(c.id, { ...(pool.get(c.id) || {}), ...c });
+  const local = [...pool.values()].map(c => ({ c, s: matchScore(q, [c.ar, c.en, c.enwiki, ...(c.aliases || [])]) })).filter(x => x.s >= 55).sort((a, b) => b.s - a.s).map(x => x.c);
+  let online = [], offline = false;
+  if (wd.isOnline()) {
+    try { online = (await wd.searchClubsOnline(q)).filter(c => !local.some(l => l.id === c.id)); }
+    catch (e) { offline = !!e.offline; }
+  } else offline = true;
+  for (const c of online) { await db.put('clubs', c); }
+  return { local: local.slice(0, 12), online, offline };
+}
+
+async function ensureClubLogos(p) {
+  const ids = (p.career || []).filter(t => t.kind === 'club').map(t => t.teamId);
+  await getClubs(ids);
+}
+
+// Pool of players for automatic modes
+export async function randomPool(kind) {
+  const key = 'pool_' + kind;
+  let ids = await db.getMeta(key);
+  const fresh = await db.getMeta(key + '_at');
+  if ((!ids || !fresh || (Date.now() - new Date(fresh)) / 864e5 > 14) && wd.isOnline()) {
+    try { ids = await wd.famousPlayers({ legends: kind === 'legends' }); await db.setMeta(key, ids); await db.setMeta(key + '_at', new Date().toISOString()); }
+    catch { /* offline */ }
+  }
+  if (!ids?.length) {
+    const local = await localPlayers();
+    ids = local.filter(p => (p.career || []).filter(t => t.status === 'verified').length >= 2 && (kind !== 'legends' || p.retired)).map(p => p.id);
+  }
+  return ids || [];
+}
+
+export function normName(s) { return norm(s); }
