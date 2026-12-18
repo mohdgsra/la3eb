@@ -1,16 +1,16 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate } from './util.js?v=202612181949';
-import * as db from './db.js?v=202612181949';
-import * as G from './game.js?v=202612181949';
-import * as wd from './wikidata.js?v=202612181949';
-import * as repo from './repo.js?v=202612181949';
-import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612181949';
-import { mountSolo, unmountSolo } from './solo.js?v=202612181949';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612181949';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612181949';
+import { esc, toast, fmtDate } from './util.js?v=202612182046';
+import * as db from './db.js?v=202612182046';
+import * as G from './game.js?v=202612182046';
+import * as wd from './wikidata.js?v=202612182046';
+import * as repo from './repo.js?v=202612182046';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612182046';
+import { mountSolo, unmountSolo } from './solo.js?v=202612182046';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612182046';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612182046';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612181949';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612182046';
 
 let game = null;
 const ctx = {
@@ -32,7 +32,7 @@ async function route() {
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === (page === 'player' ? 'search' : ['game', 'results', 'setup', 'solo'].includes(page) ? 'home' : page)));
   window.scrollTo(0, 0);
   if (page === 'game') return mountGame(view, ctx);
-  if (page === 'solo') return mountSolo(view);
+  if (page === 'solo') return mountSolo(view, arg);
   if (page === 'results') return mountResults(view, ctx);
   if (page === 'search') return mountSearch(view, ctx);
   if (page === 'player' && arg) return mountProfile(view, ctx, arg);
@@ -75,7 +75,7 @@ async function mountHome() {
     <a class="opt" href="#setup/rounds"><small>عدد الجولات</small><b data-fit="9">${setup.rounds}</b></a>
     <a class="opt" href="#setup/rounds"><small>النقاط</small><b data-fit="8">${esc(scoreText(setup.scoring))}</b></a>
   </div>
-  <div class="start-row"><button class="btn primary start" id="start">ابدأ اللعبة</button><a class="btn start solo-btn" href="#solo">👤 لعب فردي</a></div></div>`;
+  <div class="start-row"><button class="btn primary start" id="start">ابدأ اللعبة</button><a class="btn start solo-btn" href="#solo/choose">👤 لعب فردي</a></div></div>`;
   fitText(view);
 
   view.querySelectorAll('[data-av]').forEach(inp => inp.onchange = async () => {

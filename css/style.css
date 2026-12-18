@@ -586,3 +586,32 @@ body.fit{bottom:auto;height:var(--app-h,100%);padding-bottom:var(--ios-bar,0px)}
   .tb-c img{height:clamp(30px,5vh,56px)!important}
   .tb-c-t b{line-height:1.15!important;max-height:2.35em}
 }
+/* solo: 2 clubs */
+.solo-slots.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cells[style*="--n:2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* solo: mode picker */
+.mode-pick{display:grid;gap:10px}
+.mode-pick .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;white-space:normal;padding:12px 14px;min-height:0}
+.mode-pick .btn b{font-size:17px}
+.mode-pick .btn small{color:var(--mut);font-weight:600;font-size:13px;line-height:1.4}
+/* solo «أكبر عدد» */
+.game.solo.list{grid-template-rows:auto auto minmax(0,32fr) minmax(0,55fr);grid-template-areas:"st" "sq" "board" "found"}
+.found-box{grid-area:found;min-height:0;display:flex;flex-direction:column;gap:6px;border:2px dashed #3d6a2c;border-radius:16px;background:#0a160f;padding:clamp(5px,1vh,10px);overflow:hidden}
+.found-box.over{border-style:solid;border-color:var(--neon2)}
+.found-box .fps{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(92px,24vw,150px),1fr));grid-auto-rows:minmax(0,clamp(40px,6.2vh,58px));gap:clamp(4px,.8vh,8px);align-content:start;overflow:hidden}
+.found-box .fp{display:flex;align-items:center;gap:6px;min-width:0;border-radius:10px;padding:3px 6px;background:#12301c;border:1px solid #2f6b3c}
+.found-box .fp.missed{background:#2a1a10;border-color:#7a4a20}
+.found-box .fp.more{justify-content:center;font-weight:900;color:var(--neon)}
+.found-box .fp img{width:clamp(28px,4.6vh,42px);height:clamp(28px,4.6vh,42px);border-radius:50%;object-fit:cover;object-position:top;flex:none;color:transparent;background:#1d2b1d}
+.found-box .fp b{flex:1;min-width:0;font-size:clamp(11px,1.8vh,15px);line-height:1.15;max-height:2.35em}
+.found-box .checking{flex:none;display:flex;align-items:center;gap:10px;font-weight:700;color:var(--amber)}
+.found-box .checking .fp{flex:0 1 50%}
+.found-box .empty-found{flex:1;display:grid;place-items:center;text-align:center;color:var(--neon);font-weight:800;font-size:clamp(14px,2.4vh,20px);cursor:pointer}
+.found-box .miss{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:4px}
+.found-box .miss small{color:#ffd3d8;font-weight:700}
+.found-box.over > .fps{flex:0 1 auto;max-height:45%}
+.solo-stats .lives{letter-spacing:2px}
+@media (orientation:landscape){
+  .game.solo.list{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"st st" "sq sq" "board found"}
+}
+.solo-stats .lives{white-space:nowrap;letter-spacing:0;font-size:clamp(13px,2.3vh,22px)!important}

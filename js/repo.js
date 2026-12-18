@@ -1,10 +1,10 @@
 // Smart memory: database first, internet second, then save what was verified.
-import * as db from './db.js?v=202612181949';
-import * as wd from './wikidata.js?v=202612181949';
-import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181949';
+import * as db from './db.js?v=202612182046';
+import * as wd from './wikidata.js?v=202612182046';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612182046';
 const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
 const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
-import { matchScore, norm } from './util.js?v=202612181949';
+import { matchScore, norm } from './util.js?v=202612182046';
 
 const STALE_DAYS = 30;
 const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > (p.bundled ? 120 : STALE_DAYS);
@@ -300,7 +300,7 @@ export async function loadTrioIndex() {
     const local = [];
     for (const r of bd.list) {
       const cs = [...new Set(r.c.filter(c => c[1] === 0 && c[2].some(x => x[5] === 1) && preset.has(c[0])).map(c => c[0]))];
-      if (cs.length >= 3) local.push({ p: r.i, cs, f: r.f });
+      if (cs.length >= 2) local.push({ p: r.i, cs, f: r.f });
     }
     if (local.length > 50) return (trioIdx = local);
   }
@@ -318,20 +318,25 @@ export async function loadTrioIndex() {
 
 // Three random famous clubs that at least one real player played for
 // (verified official appearances), so there is always a correct answer.
-export async function randomTrio({ usedClubs = new Set(), usedCombos = new Set() } = {}) {
+export async function randomTrio({ usedClubs = new Set(), usedCombos = new Set(), n = 3, minAnswers = 1 } = {}) {
   const { shuffle } = await import('./util.js');
-  const idx = await loadTrioIndex();
+  const all = await loadTrioIndex();
+  const idx = all.filter(x => x.cs.length >= n);
   if (idx.length) {
     // favour well-known players (more Wikipedia languages) so the clubs make sense together
     const famous = idx.filter(x => x.f >= 45);
     const pool = shuffle(famous.length > 50 ? famous : idx);
-    for (const e of pool.slice(0, 200)) {
+    let fallback = null;
+    for (const e of pool.slice(0, 400)) {
       const fresh = e.cs.filter(c => !usedClubs.has(c));
-      const ids = shuffle(fresh.length >= 3 ? fresh : e.cs).slice(0, 3);
+      const ids = shuffle(fresh.length >= n ? fresh : e.cs).slice(0, n);
       if (usedCombos.has([...ids].sort().join())) continue;
-      const answers = idx.filter(x => ids.every(c => x.cs.includes(c))).map(x => x.p);
-      return { ids, example: { id: e.p }, answers };
+      const answers = all.filter(x => ids.every(c => x.cs.includes(c))).sort((a, b) => b.f - a.f).map(x => x.p);
+      const out = { ids, example: { id: e.p }, answers };
+      if (answers.length >= minAnswers) return out;
+      if (!fallback || answers.length > fallback.answers.length) fallback = out;
     }
+    if (fallback) return fallback;
   }
   // fallback while the index can't be loaded: check a few famous players at once
   const presetIds = new Set(PRESET_CLUBS.map(c => c.id));
@@ -340,13 +345,13 @@ export async function randomTrio({ usedClubs = new Set(), usedCombos = new Set()
     Promise.any(pool.map(async id => {
       const p = await getPlayer(id);
       const clubs = [...new Set((p.career || []).filter(t => t.kind === 'club' && t.status === 'verified' && presetIds.has(t.teamId)).map(t => t.teamId))];
-      if (clubs.length < 3) throw new Error('few');
-      return { ids: shuffle(clubs).slice(0, 3), example: { id: p.id }, answers: [p.id] };
+      if (clubs.length < n) throw new Error('few');
+      return { ids: shuffle(clubs).slice(0, n), example: { id: p.id }, answers: [p.id] };
     })).catch(() => null),
     new Promise(r => setTimeout(() => r(null), 12000)),
   ]);
   if (found) return found;
-  return { ids: shuffle(PRESET_CLUBS.filter(c => !usedClubs.has(c.id))).slice(0, 3).map(c => c.id), example: null, answers: [] };
+  return { ids: shuffle(PRESET_CLUBS.filter(c => !usedClubs.has(c.id))).slice(0, n).map(c => c.id), example: null, answers: [] };
 }
 
 
