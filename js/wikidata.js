@@ -2,7 +2,7 @@
 // Sources: Wikidata (career, appearances, identity), Wikipedia (club crests, articles),
 // Wikimedia Commons (player photos, flags). All are free public APIs with CORS, no keys.
 
-import { norm, hasArabic } from './util.js?v=202612181205';
+import { norm, hasArabic } from './util.js?v=202612181206';
 
 const WDQS = 'https://query.wikidata.org/sparql';
 const WDAPI = 'https://www.wikidata.org/w/api.php';
@@ -48,8 +48,8 @@ async function getJSON(url, { timeout = 20000, tries = 2 } = {}) {
 }
 
 export async function sparql(q) {
-  // keep the space before '.', because a dot right after a name like wd:Q5 would join it to the next word
-  const compact = q.replace(/\s+/g, ' ').replace(/ ?([{}(),;=]) ?/g, '$1').replace(/\.(?=[A-Za-z?])/g, '. ').trim();
+  // spaces around '.' are kept: a dot right before a word would join a name like wd:Q5 to that word
+  const compact = q.replace(/\s+/g, ' ').replace(/ ?([{}(),;=]) ?/g, '$1').trim();
   const j = await getJSON(WDQS + '?format=json&query=' + encodeURIComponent(compact), { timeout: 30000 });
   return j.results.bindings.map(b => {
     const o = {};
@@ -95,7 +95,7 @@ const values = ids => ids.map(i => 'wd:' + i).join(' ');
 // Short cards for a list of ids; keeps football players only.
 export async function playerSummaries(ids) {
   if (!ids.length) return [];
-  const rows = await sparql(`SELECT ?p ?ar ?en ?arz ?dob ?img ?enw ?natAr ?natEn ?flag ?club ?clubAr ?clubEn ?end ?apps ?descAr ?descEn ?sl WHERE {
+  const rows = await sparql(`SELECT DISTINCT ?p ?ar ?en ?arz ?dob ?img ?enw ?natAr ?natEn ?flag ?club ?clubAr ?clubEn ?end ?apps ?descAr ?descEn ?sl WHERE {
     VALUES ?p { ${values(ids)} } ?p wdt:P106 wd:${FOOTBALLER}.
     OPTIONAL{?p rdfs:label ?ar FILTER(lang(?ar)="ar")} OPTIONAL{?p rdfs:label ?en FILTER(lang(?en)="en")}
     OPTIONAL{?p rdfs:label ?arz FILTER(lang(?arz)="arz")}
