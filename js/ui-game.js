@@ -1,12 +1,12 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle } from './util.js?v=202612181504';
-import * as G from './game.js?v=202612181504';
-import * as repo from './repo.js?v=202612181504';
-import * as db from './db.js?v=202612181504';
-import { PRESET_CLUBS } from './clubs.js?v=202612181504';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181504';
-import { avatarSrc as avSrc } from './avatar.js?v=202612181504';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612181504';
+import { esc, toast, shuffle } from './util.js?v=202612181518';
+import * as G from './game.js?v=202612181518';
+import * as repo from './repo.js?v=202612181518';
+import * as db from './db.js?v=202612181518';
+import { PRESET_CLUBS } from './clubs.js?v=202612181518';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181518';
+import { avatarSrc as avSrc } from './avatar.js?v=202612181518';
+import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612181518';
 
 let ctx, game, lastTotals = null, busy = false;
 
@@ -47,8 +47,8 @@ function roundNoHTML(r) {
 function clubsBoard(r) {
   return `<div class="board">${roundNoHTML(r)}<div class="slots">${r.clubs.map((s, i) => {
     const c = comp(s.by);
-    if (!s.club) return `<button class="slot" style="--c:${c.color}" data-slot="${i}" aria-label="اختيار ${esc(c.name)}"><span class="by" data-fit="7" data-fit-group="by"><b>${s.slot}</b> <span class="w">دور </span>${esc(c.name)}</span><span class="lg"><span class="q">?</span></span><span class="cn muted" data-fit="8" data-fit-group="cn">اضغط للاختيار</span></button>`;
-    return `<button class="slot filled" style="--c:${c.color}" data-slot="${i}"><span class="by" data-fit="7" data-fit-group="by"><b>${s.slot}</b> <span class="w">اختيار </span>${esc(c.name)}</span><span class="lg">${logoImg(s.club, 128)}</span><span class="cn" data-fit="8" data-fit-group="cn">${esc(s.club.ar || s.club.en)}</span></button>`;
+    if (!s.club) return `<button class="slot" style="--c:${c.color}" data-slot="${i}" aria-label="اختيار ${esc(c.name)}"><span class="by" data-fit="7" data-fit-group="by"><b>${s.slot}</b> ${game.randomClubs ? 'عشوائي 🎲' : `<span class="w">دور </span>${esc(c.name)}`}</span><span class="lg"><span class="q">?</span></span><span class="cn muted" data-fit="8" data-fit-group="cn">اضغط للاختيار</span></button>`;
+    return `<button class="slot filled" style="--c:${c.color}" data-slot="${i}"><span class="by" data-fit="7" data-fit-group="by"><b>${s.slot}</b> ${s.random ? 'عشوائي 🎲' : `<span class="w">اختيار </span>${esc(c.name)}`}</span><span class="lg">${logoImg(s.club, 128)}</span><span class="cn" data-fit="8" data-fit-group="cn">${esc(s.club.ar || s.club.en)}</span></button>`;
   }).join('')}</div></div>`;
 }
 
@@ -129,7 +129,9 @@ function draw() {
 function nextHint(r) {
   if (r.type === 'clubs3') {
     const s = r.clubs.findIndex(x => !x.club);
-    if (s >= 0) return { text: `دور ${comp(r.clubs[s].by).name}: اختر النادي رقم ${s + 1}`, act: () => onSlot(s), label: 'اختيار نادٍ' };
+    if (s >= 0) return game.randomClubs
+      ? { text: 'الأندية تُختار عشوائياً لهذه الجولة', act: () => randomClubs(), label: '🎲 أندية عشوائية', primary: true, pick: () => onSlot(s) }
+      : { text: `دور ${comp(r.clubs[s].by).name}: اختر النادي رقم ${s + 1}`, act: () => onSlot(s), label: 'اختيار نادٍ', rnd: true };
   } else if (r.type === 'club' ? !r.club : !r.player) {
     return { text: r.type === 'club' ? 'اختر النادي لهذه الجولة' : 'اختر اللاعب لهذه الجولة', act: onPrompt, label: 'اختيار' };
   }
@@ -147,12 +149,13 @@ function drawDock() {
   const d = document.getElementById('dock'); if (!d) return;
   const out = bannerHTML(r);
   d.innerHTML = `<div class="in"><button class="btn sm ghost" id="g-menu" aria-label="قائمة المقدم">☰</button>${isStandalone() ? '' : `<button class="btn sm ghost" id="g-fs" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>`}${out ? `<span class="hint" data-fit="9">${out}</span>` : `<span class="hint" data-fit="9">${esc(h.text)}</span>`}
-    ${h.all ? '<button class="btn sm" id="g-all">كشف الكل</button>' : ''}${h.act ? `<button class="btn ${h.primary ? 'primary' : ''}" id="g-act">${esc(h.label)}</button>` : ''}</div>`;
+    ${h.all ? '<button class="btn sm" id="g-all">كشف الكل</button>' : ''}${h.rnd ? '<button class="btn sm" id="g-rnd" title="اختيار الأندية الثلاثة عشوائياً">🎲 عشوائي</button>' : ''}${h.act ? `<button class="btn ${h.primary ? 'primary' : ''}" id="g-act">${esc(h.label)}</button>` : ''}</div>`;
   d.querySelector('#g-menu').onclick = menu;
   d.querySelector('#g-fs') && (d.querySelector('#g-fs').onclick = toggleFull);
   fitText(d);
   d.querySelector('#g-act') && (d.querySelector('#g-act').onclick = h.act);
   d.querySelector('#g-all') && (d.querySelector('#g-all').onclick = revealAll);
+  d.querySelector('#g-rnd') && (d.querySelector('#g-rnd').onclick = () => randomClubs());
 }
 
 function wire(el) {
@@ -173,6 +176,7 @@ async function onSlot(i) {
   const club = await pickClub({ title: `اختيار ${comp(s.by).name} – النادي ${s.slot}`, disabled });
   if (!club) return;
   s.club = { id: club.id, ar: club.ar, en: club.en, logo: club.customLogo || club.logo || '', country: club.country || '' };
+  delete s.random;
   sfx('pick');
   // re-check answers already entered
   for (const a of r.answers) if (a.player) await computeChecks(r, a);
@@ -284,6 +288,7 @@ function resetAnswers(r) { r.answers.forEach(a => { a.club = null; a.player = nu
 // automatic modes choose the player / club themselves
 async function autoPrompt(force = false) {
   const r = R();
+  if (game.randomClubs && r.type === 'clubs3' && r.clubs.every(x => !x.club) && !busy) return randomClubs();
   if (busy || game.mode === 'manual' || game.mode === 'classic') return;
   if (r.type === 'club' && (!r.club || force)) {
     const used = new Set(game.rounds.filter(x => x.club && x !== r).map(x => x.club.id));
@@ -334,6 +339,7 @@ function menu() {
   const m = modal({ title: 'لوحة المقدم', body: `<div class="row">
     <button class="btn" data-a="fs">${document.fullscreenElement ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'}</button>
     ${game.tiebreak && !game.tiebreak.done ? `<button class="btn" data-a="tbskip">لاعب آخر (كسر التعادل)</button><button class="btn" data-a="tbend">إنهاء بالتعادل بدون كسر</button>` : ''}
+    ${r.type === 'clubs3' && !roundLocked(r) ? '<button class="btn" data-a="rnd">🎲 أندية عشوائية لهذه الجولة</button>' : ''}
     <button class="btn" data-a="pause">${game.paused ? 'استئناف' : 'إيقاف مؤقت'}</button>
     <button class="btn" data-a="scores">تعديل النقاط</button>
     ${r.type !== 'clubs3' && !roundLocked(r) ? `<button class="btn" data-a="replace">تبديل ${r.type === 'club' ? 'النادي' : 'اللاعب'}</button>` : ''}
@@ -349,6 +355,7 @@ function menu() {
     const a = b.dataset.a; m.close();
     if (a === 'pause') togglePause();
     if (a === 'fs') toggleFull();
+    if (a === 'rnd') randomClubs();
     if (a === 'tbskip') tbNewQuestion(true);
     if (a === 'tbend') { if (await confirmBox('إنهاء اللعبة بالتعادل؟')) { game.tiebreak.done = true; game.tiebreak.skipped = true; finish(); } }
     if (a === 'scores') editScores();
@@ -357,7 +364,7 @@ function menu() {
     if (a === 'rounds') changeRounds();
     if (a === 'search') ctx.openSearch();
     if (a === 'end') { if (await confirmBox('إنهاء اللعبة الآن وعرض النتيجة النهائية؟')) finish(); }
-    if (a === 'restart') { if (await confirmBox('إعادة اللعبة؟ ستُصفّر النقاط والجولات.', { danger: true, ok: 'إعادة' })) { const ng = G.newGame({ names: game.competitors.map(c => c.name), avatars: game.competitors.map(c => c.avatar), mode: game.mode, rounds: game.totalRounds, scoring: game.scoring }); ctx.setGame(ng); await ctx.save(ng); game = ng; lastTotals = null; draw(); autoPrompt(); } }
+    if (a === 'restart') { if (await confirmBox('إعادة اللعبة؟ ستُصفّر النقاط والجولات.', { danger: true, ok: 'إعادة' })) { const ng = G.newGame({ names: game.competitors.map(c => c.name), avatars: game.competitors.map(c => c.avatar), mode: game.mode, rounds: game.totalRounds, scoring: game.scoring, randomClubs: game.randomClubs }); ctx.setGame(ng); await ctx.save(ng); game = ng; lastTotals = null; draw(); autoPrompt(); } }
     if (a === 'home') location.hash = '#home';
   };
 }
@@ -420,7 +427,7 @@ export function mountResults(view, c) {
   fitText(view);
   sfx('win'); confetti(5000);
   view.querySelector('#again').onclick = async () => {
-    const ng = G.newGame({ names: g.competitors.map(x => x.name), avatars: g.competitors.map(x => x.avatar), mode: g.mode, rounds: g.totalRounds, scoring: g.scoring });
+    const ng = G.newGame({ names: g.competitors.map(x => x.name), avatars: g.competitors.map(x => x.avatar), mode: g.mode, rounds: g.totalRounds, scoring: g.scoring, randomClubs: g.randomClubs });
     ctx.setGame(ng); await ctx.save(ng); location.hash = '#game';
   };
 }
@@ -564,5 +571,35 @@ function tbDecide(w) {
     setTimeout(() => finish(), 2600);
     return;
   }
+  save(); draw();
+}
+
+
+// ======================================================================
+// Random clubs for a 3-club round. Tries to pick three clubs that one real
+// player (with verified official appearances) played for, so the round
+// always has at least one correct answer; otherwise three random clubs.
+// ======================================================================
+async function randomClubs() {
+  const r = R(); if (r.type !== 'clubs3' || busy) return;
+  if (roundLocked(r)) return toast('لا يمكن تغيير الأندية بعد كشف الإجابات');
+  busy = true;
+  const d = document.querySelector('#dock .hint'); if (d) d.textContent = '🎲 جاري اختيار الأندية…';
+  try {
+    const usedClubs = new Set(game.rounds.filter(x => x !== r).flatMap(x => (x.clubs || []).map(c => c.club?.id)).filter(Boolean));
+    const usedCombos = new Set(game.rounds.filter(x => x !== r && x.clubs).map(x => x.clubs.map(c => c.club?.id).sort().join()));
+    const pick = (await repo.randomTrio({ usedClubs, usedCombos })).ids;
+    const full = await repo.getClubs(pick);
+    for (let k = 0; k < 3; k++) {
+      const c = full.get(pick[k]) || PRESET_CLUBS.find(x => x.id === pick[k]);
+      r.clubs[k].club = { id: c.id, ar: c.ar, en: c.en, logo: c.customLogo || c.logo || '', country: c.country || '' };
+      r.clubs[k].random = true;
+    }
+    for (const a of r.answers) if (a.player) await computeChecks(r, a);
+    save();
+  } finally { busy = false; }
+  // show the three crests one after another
+  const prev = r.clubs.map(x => x.club); r.clubs.forEach(x => { x.club = null; });
+  for (let k = 0; k < 3; k++) { r.clubs[k].club = prev[k]; draw(); sfx('pick'); await new Promise(res => setTimeout(res, 450)); }
   save(); draw();
 }

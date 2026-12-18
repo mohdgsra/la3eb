@@ -1,5 +1,5 @@
 // Game rules and state (no screen code here).
-import { uid } from './util.js?v=202612181504';
+import { uid } from './util.js?v=202612181518';
 
 export const COLORS = [
   { key: 'orange', name: 'برتقالي', hex: '#ff8a1f' },
@@ -18,9 +18,9 @@ export const MODES = {
 
 export const DEFAULT_SCORING = { perClub: 1, trebleBonus: 0, perCorrect: 1, wrongPenalty: 0 };
 
-export function newGame({ names, avatars, mode = 'classic', rounds = 10, scoring = {} }) {
+export function newGame({ names, avatars, mode = 'classic', rounds = 10, scoring = {}, randomClubs = false }) {
   return {
-    id: uid('g'), mode, totalRounds: rounds, round: 1, status: 'playing', paused: false,
+    id: uid('g'), mode, randomClubs: !!randomClubs, totalRounds: rounds, round: 1, status: 'playing', paused: false,
     scoring: { ...DEFAULT_SCORING, ...scoring },
     competitors: names.map((n, i) => ({ id: i, name: n || `متسابق ${i + 1}`, color: COLORS[i].hex, colorKey: COLORS[i].key, avatar: avatars?.[i] || '', adjust: 0 })),
     rounds: [], usedPlayers: [], queue: [], startedAt: new Date().toISOString(), finishedAt: null,

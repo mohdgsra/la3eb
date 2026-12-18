@@ -1,10 +1,10 @@
 // Smart memory: database first, internet second, then save what was verified.
-import * as db from './db.js?v=202612181504';
-import * as wd from './wikidata.js?v=202612181504';
-import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181504';
+import * as db from './db.js?v=202612181518';
+import * as wd from './wikidata.js?v=202612181518';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181518';
 const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
 const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
-import { matchScore, norm } from './util.js?v=202612181504';
+import { matchScore, norm } from './util.js?v=202612181518';
 
 const STALE_DAYS = 30;
 const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > STALE_DAYS;
@@ -176,3 +176,26 @@ export async function randomPool(kind) {
 }
 
 export function normName(s) { return norm(s); }
+
+
+// Three random famous clubs that one real player played for (verified official
+// appearances), so there is always at least one correct answer. Falls back to
+// three random clubs only if no such player can be found (e.g. offline).
+export async function randomTrio({ usedClubs = new Set(), usedCombos = new Set() } = {}) {
+  const { shuffle } = await import('./util.js');
+  const presetIds = new Set(PRESET_CLUBS.map(c => c.id));
+  const pool = shuffle(await randomPool('all').catch(() => [])).slice(0, 12);
+  const local = shuffle(await localPlayers().catch(() => [])).slice(0, 30).map(p => p.id);
+  for (const id of [...pool, ...local]) {
+    try {
+      const p = await getPlayer(id);
+      let clubs = [...new Set((p.career || []).filter(t => t.kind === 'club' && t.status === 'verified' && presetIds.has(t.teamId)).map(t => t.teamId))];
+      if (clubs.length < 3) continue;
+      const fresh = clubs.filter(c => !usedClubs.has(c));
+      clubs = shuffle(fresh.length >= 3 ? fresh : clubs).slice(0, 3);
+      if (usedCombos.has([...clubs].sort().join())) continue;
+      return { ids: clubs, example: { id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '' } };
+    } catch (e) { if (e.offline) break; }
+  }
+  return { ids: shuffle(PRESET_CLUBS.filter(c => !usedClubs.has(c.id))).slice(0, 3).map(c => c.id), example: null };
+}
