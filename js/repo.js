@@ -1,10 +1,10 @@
 // Smart memory: database first, internet second, then save what was verified.
-import * as db from './db.js?v=202612181713';
-import * as wd from './wikidata.js?v=202612181713';
-import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181713';
+import * as db from './db.js?v=202612181717';
+import * as wd from './wikidata.js?v=202612181717';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181717';
 const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
 const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
-import { matchScore, norm } from './util.js?v=202612181713';
+import { matchScore, norm } from './util.js?v=202612181717';
 
 const STALE_DAYS = 30;
 const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > STALE_DAYS;
@@ -181,18 +181,19 @@ export function normName(s) { return norm(s); }
 // Index of famous players who played (official first-team games) for 3+ of the
 // preset clubs. Fetched once with a single query and kept for 14 days, so
 // choosing random clubs is instant.
-let trioIdx = null, trioLoading = null;
+let trioIdx = null, trioLoading = null, trioFailedAt = 0;
 export async function loadTrioIndex() {
   if (trioIdx?.length) return trioIdx;
   const at = await db.getMeta('trioIndex_at');
   const saved = await db.getMeta('trioIndex');
   if (saved?.length && at && (Date.now() - new Date(at)) / 864e5 < 14) return (trioIdx = saved);
-  if (!wd.isOnline()) return (trioIdx = saved || []);
+  if (!wd.isOnline() || Date.now() - trioFailedAt < 20000) return saved || [];
   trioLoading = trioLoading || wd.trioIndex(PRESET_CLUBS.map(c => c.id)).then(async list => {
-    if (list.length) { await db.setMeta('trioIndex', list); await db.setMeta('trioIndex_at', new Date().toISOString()); }
-    return list;
-  }).catch(() => saved || []).finally(() => { trioLoading = null; });
-  return (trioIdx = await trioLoading);
+    if (list.length) { trioIdx = list; await db.setMeta('trioIndex', list); await db.setMeta('trioIndex_at', new Date().toISOString()); }
+    else trioFailedAt = Date.now();
+    return list.length ? list : (saved || []);
+  }).catch(() => { trioFailedAt = Date.now(); return saved || []; }).finally(() => { trioLoading = null; });
+  return trioLoading;
 }
 
 // Three random famous clubs that at least one real player played for
@@ -212,7 +213,19 @@ export async function randomTrio({ usedClubs = new Set(), usedCombos = new Set()
       return { ids, example: { id: e.p }, answers };
     }
   }
-  // fallback (no index, e.g. offline the first time): three random clubs
+  // fallback while the index can't be loaded: check a few famous players at once
+  const presetIds = new Set(PRESET_CLUBS.map(c => c.id));
+  const pool = shuffle(await randomPool('all').catch(() => [])).slice(0, 8);
+  const found = await Promise.race([
+    Promise.any(pool.map(async id => {
+      const p = await getPlayer(id);
+      const clubs = [...new Set((p.career || []).filter(t => t.kind === 'club' && t.status === 'verified' && presetIds.has(t.teamId)).map(t => t.teamId))];
+      if (clubs.length < 3) throw new Error('few');
+      return { ids: shuffle(clubs).slice(0, 3), example: { id: p.id }, answers: [p.id] };
+    })).catch(() => null),
+    new Promise(r => setTimeout(() => r(null), 12000)),
+  ]);
+  if (found) return found;
   return { ids: shuffle(PRESET_CLUBS.filter(c => !usedClubs.has(c.id))).slice(0, 3).map(c => c.id), example: null, answers: [] };
 }
 
