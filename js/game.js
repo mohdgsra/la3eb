@@ -1,5 +1,5 @@
 // Game rules and state (no screen code here).
-import { uid } from './util.js?v=202612181210';
+import { uid } from './util.js?v=202612181246';
 
 export const COLORS = [
   { key: 'orange', name: 'برتقالي', hex: '#ff8a1f' },

@@ -1,5 +1,5 @@
 // Shared screen pieces: modal, images with safe fallbacks, sounds, confetti.
-import { esc, initials } from './util.js?v=202612181210';
+import { esc, initials } from './util.js?v=202612181246';
 
 export const SIL = c => 'data:image/svg+xml;utf8,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><circle cx="50" cy="36" r="20" fill="${c || '#5a7a64'}"/><path d="M12 108c2-28 18-42 38-42s36 14 38 42z" fill="${c || '#5a7a64'}"/></svg>`);
@@ -66,43 +66,83 @@ export function confirmBox(msg, { ok = 'تأكيد', danger = false } = {}) {
 }
 
 // ---------- sound ----------
-// Real recorded sounds from Wikimedia Commons (free licences, credited in Settings),
-// with a small synthesized fallback if a file cannot load.
+// Each game event has a list of sounds the host can choose from (Settings → الأصوات).
+// Files are played straight from the internet (myinstants.com, Wikimedia Commons); if one
+// cannot load, a short synthesized sound is played instead.
+const MI = 'https://www.myinstants.com/media/sounds/';
 const C = 'https://upload.wikimedia.org/wikipedia/commons/transcoded/';
-export const SOUND_FILES = {
-  whistle: { url: C + '7/7d/218318_splicesound_referee-whistle-blow-gymnasium.wav/218318_splicesound_referee-whistle-blow-gymnasium.wav.mp3', dur: 1.6, vol: .6,
-    credit: 'Referee whistle – SpliceSound (CC0)', page: 'https://commons.wikimedia.org/wiki/File:218318_splicesound_referee-whistle-blow-gymnasium.wav' },
-  buzzer: { url: C + '5/55/Buzzer.wav/Buzzer.wav.mp3', dur: 1.2, vol: .45,
-    credit: 'Buzzer – David Pride (CC0)', page: 'https://commons.wikimedia.org/wiki/File:Buzzer.wav' },
-  cheer: { url: C + '1/1b/Clapping_hurray_%28cropped%29.oga/Clapping_hurray_%28cropped%29.oga.mp3', dur: 4, vol: .8,
-    credit: 'Clapping hurray – Starlite (public domain)', page: 'https://commons.wikimedia.org/wiki/File:Clapping_hurray_(cropped).oga' },
-  stadium: { url: C + '9/94/F1-Race-Crowd-Applause-Air-Horns.wav/F1-Race-Crowd-Applause-Air-Horns.wav.mp3', dur: 9, vol: .8,
-    credit: 'Crowd applause and air horns – WebbFilmsUK (CC BY 4.0)', page: 'https://commons.wikimedia.org/wiki/File:F1-Race-Crowd-Applause-Air-Horns.wav' },
+export const SOUND_EVENTS = [
+  { key: 'round', name: 'بداية الجولة' },
+  { key: 'yes', name: 'إجابة صحيحة ✓' },
+  { key: 'no', name: 'إجابة خاطئة ✗' },
+  { key: 'treble', name: 'الثلاثية (٣ من ٣)' },
+  { key: 'win', name: 'النتيجة النهائية' },
+];
+export const SOUND_LIB = {
+  round: [
+    { id: 'whistle', name: 'صافرة حكم', url: MI + 'referee-whistle.mp3', dur: 2.5, vol: .8, page: 'https://www.myinstants.com/en/instant/referee-whistle-70248/' },
+    { id: 'whistle2', name: 'صافرة حكم قوية', url: MI + 'reaction-referee-whistle.mp3', dur: 2.5, vol: .8, page: 'https://www.myinstants.com/en/instant/reaction-referee-whistle-72642/' },
+    { id: 'ucl', name: 'دوري الأبطال (قصير)', url: MI + 'intro-uefa-champions-league2.mp3', dur: 5, vol: .7, page: 'https://www.myinstants.com/en/instant/uefa-champions-league/' },
+    { id: 'drum', name: 'طبول وضربة', url: MI + 'short-drum-roll-and-impact-crash.mp3', dur: 4.5, vol: .8, page: 'https://www.myinstants.com/en/instant/short-drum-roll-and-impact-crash-68904/' },
+    { id: 'c-whistle', name: 'صافرة خفيفة', url: C + '7/7d/218318_splicesound_referee-whistle-blow-gymnasium.wav/218318_splicesound_referee-whistle-blow-gymnasium.wav.mp3', dur: 1.6, vol: .6, page: 'https://commons.wikimedia.org/wiki/File:218318_splicesound_referee-whistle-blow-gymnasium.wav' },
+  ],
+  yes: [
+    { id: 'ff', name: 'جرس Family Feud', url: MI + 'family-feud-correct-answer.mp3', dur: 2, vol: .9, page: 'https://www.myinstants.com/en/instant/family-feud-correct-answer-14988/' },
+    { id: 'show', name: 'نغمة مسابقات', url: MI + 'correct.mp3', dur: 2, vol: .9, page: 'https://www.myinstants.com/en/instant/correct-answer-gameshow/' },
+    { id: 'mill', name: 'المليون: صحيح', url: MI + 'correct_VsVqwRb.mp3', dur: 3.5, vol: .9, page: 'https://www.myinstants.com/en/instant/correct-millionaire-82475/' },
+    { id: 'synth', name: 'نغمة بسيطة', synth: 'yes' },
+  ],
+  no: [
+    { id: 'ff', name: 'بزّر Family Feud', url: MI + 'family-fued-wrong-buzzer.mp3', dur: 2, vol: .85, page: 'https://www.myinstants.com/en/instant/family-fued-wrong-buzzer-16879/' },
+    { id: 'buzz', name: 'بزّر خطأ قصير', url: MI + 'wrong-answer-buzzer.mp3', dur: 2, vol: .85, page: 'https://www.myinstants.com/en/instant/wrong-answer-buzzer-6983/' },
+    { id: 'mill', name: 'المليون: خطأ', url: MI + 'wrong_JbK803k.mp3', dur: 3, vol: .9, page: 'https://www.myinstants.com/en/instant/wrong-millionaire-93692/' },
+    { id: 'price', name: 'بوق الخسارة', url: MI + 'wrong-price-is-right.mp3', dur: 3.5, vol: .8, page: 'https://www.myinstants.com/en/instant/wrong-price-is-right-55647/' },
+    { id: 'synth', name: 'نغمة بسيطة', synth: 'no' },
+  ],
+  treble: [
+    { id: 'siuu', name: 'سيييو! رونالدو', url: MI + 'ronaldo-siuu.mp3', dur: 3, vol: 1, page: 'https://www.myinstants.com/en/instant/ronaldo-siuu-92260/' },
+    { id: 'goal', name: 'هتاف هدف', url: MI + 'stadium-goal-cheer.mp3', dur: 5, vol: .9, page: 'https://www.myinstants.com/en/instant/stadium-goal-cheer-20859/' },
+    { id: 'jackpot', name: 'المليون: الجائزة', url: MI + 'jackpot_TBfYnna.mp3', dur: 6, vol: .9, page: 'https://www.myinstants.com/en/instant/jackpot-millionaire-24240/' },
+    { id: 'c-cheer', name: 'تصفيق وهتاف', url: C + '1/1b/Clapping_hurray_%28cropped%29.oga/Clapping_hurray_%28cropped%29.oga.mp3', dur: 4, vol: .8, page: 'https://commons.wikimedia.org/wiki/File:Clapping_hurray_(cropped).oga' },
+  ],
+  win: [
+    { id: 'ucl', name: 'نشيد دوري الأبطال', url: MI + 'intro-uefa-champions-league2.mp3', dur: 18, vol: .8, page: 'https://www.myinstants.com/en/instant/uefa-champions-league/' },
+    { id: 'stadium', name: 'جمهور الملعب', url: MI + 'stadium-cheer.mp3', dur: 10, vol: .9, page: 'https://www.myinstants.com/en/instant/stadium-cheer-8134/' },
+    { id: 'goal', name: 'هتاف هدف', url: MI + 'stadium-goal-cheer.mp3', dur: 10, vol: .9, page: 'https://www.myinstants.com/en/instant/stadium-goal-cheer-20859/' },
+    { id: 'mill', name: 'المليون: الفوز', url: MI + 'final_2_41YMqQj.mp3', dur: 14, vol: .8, page: 'https://www.myinstants.com/en/instant/final-millionaire-97279/' },
+    { id: 'c-stadium', name: 'جمهور وأبواق', url: C + '9/94/F1-Race-Crowd-Applause-Air-Horns.wav/F1-Race-Crowd-Applause-Air-Horns.wav.mp3', dur: 9, vol: .8, page: 'https://commons.wikimedia.org/wiki/File:F1-Race-Crowd-Applause-Air-Horns.wav' },
+  ],
 };
-let actx, soundOn = true;
-try { soundOn = localStorage.getItem('trio_sound') !== '0'; } catch {}
+const DEFAULT_PICK = { round: 'whistle', yes: 'ff', no: 'ff', treble: 'siuu', win: 'ucl' };
+let actx, soundOn = true, picks = { ...DEFAULT_PICK };
+try { soundOn = localStorage.getItem('trio_sound') !== '0'; picks = { ...DEFAULT_PICK, ...JSON.parse(localStorage.getItem('trio_sound_picks') || '{}') }; } catch {}
 export function setSound(v) { soundOn = v; try { localStorage.setItem('trio_sound', v ? '1' : '0'); } catch {} }
 export function isSound() { return soundOn; }
+export function soundPick(ev) { return picks[ev]; }
+export function setSoundPick(ev, id) { picks[ev] = id; try { localStorage.setItem('trio_sound_picks', JSON.stringify(picks)); } catch {} }
+function chosen(ev) { const list = SOUND_LIB[ev] || []; return list.find(x => x.id === picks[ev]) || (picks[ev] === 'none' ? null : list[0]); }
 
 const audios = {};
-function audioFor(key) {
-  if (audios[key] !== undefined) return audios[key];
-  try { const a = new Audio(); a.preload = 'auto'; a.src = SOUND_FILES[key].url; a.onerror = () => { audios[key] = null; }; audios[key] = a; }
-  catch { audios[key] = null; }
-  return audios[key];
+function audioFor(f) {
+  if (!f?.url) return null;
+  if (audios[f.url] !== undefined) return audios[f.url];
+  try { const a = new Audio(); a.preload = 'auto'; a.src = f.url; a.onerror = () => { audios[f.url] = null; }; audios[f.url] = a; }
+  catch { audios[f.url] = null; }
+  return audios[f.url];
 }
-export function preloadSounds() { Object.keys(SOUND_FILES).forEach(audioFor); }
+export function preloadSounds() { SOUND_EVENTS.forEach(e => audioFor(chosen(e.key))); }
 
-function playFile(key, { delay = 0 } = {}) {
-  const f = SOUND_FILES[key], base = audioFor(key);
+let playing = [];
+export function stopSounds() { playing.forEach(a => { try { a.pause(); } catch {} }); playing = []; }
+function playFile(f, delay = 0) {
+  const base = audioFor(f);
   if (!base) return false;
   setTimeout(() => {
     try {
-      const a = base.cloneNode(); a.volume = f.vol;
-      const p = a.play(); if (p && p.catch) p.catch(() => {});
+      const a = base.cloneNode(); a.volume = f.vol ?? .9; playing.push(a);
+      const p = a.play(); if (p && p.catch) p.catch(() => synth(f.fallback));
       // fade out and stop after the useful part
-      const stopAt = f.dur * 1000;
-      setTimeout(() => { let v = a.volume; const t = setInterval(() => { v -= .08; if (v <= 0) { clearInterval(t); a.pause(); } else a.volume = v; }, 60); }, stopAt);
+      setTimeout(() => { let v = a.volume; const t = setInterval(() => { v -= .08; if (v <= 0) { clearInterval(t); a.pause(); playing = playing.filter(x => x !== a); } else a.volume = v; }, 60); }, f.dur * 1000);
     } catch {}
   }, delay);
   return true;
@@ -112,7 +152,7 @@ function synth(kind) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     const seq = { yes: [[880, .07], [1320, .16]], no: [[220, .18], [160, .2]], treble: [[523, .1], [659, .1], [784, .1], [1046, .3]], pick: [[880, .05]],
-      win: [[523, .15], [659, .15], [784, .15], [1046, .2], [784, .1], [1046, .5]], reveal: [[440, .05], [550, .05]] }[kind] || [[600, .05]];
+      win: [[523, .15], [659, .15], [784, .15], [1046, .2], [784, .1], [1046, .5]], round: [[660, .08], [990, .12]] }[kind] || [[600, .05]];
     let t = actx.currentTime;
     for (const [fq, d] of seq) {
       const o = actx.createOscillator(), g = actx.createGain();
@@ -123,16 +163,44 @@ function synth(kind) {
   } catch {}
 }
 
-export function sfx(kind) {
-  if (!soundOn) return;
-  switch (kind) {
-    case 'yes': synth('yes'); break;                                   // bright chime for each ✓
-    case 'no': if (!playFile('buzzer')) synth('no'); break;           // game-show buzzer for ✗
-    case 'treble': synth('treble'); playFile('cheer', { delay: 250 }); break; // 3/3: chime + crowd cheer
-    case 'round': if (!playFile('whistle')) synth('pick'); break;      // referee whistle: new round
-    case 'win': if (!playFile('stadium')) synth('win'); synth('win'); break; // final result: stadium crowd + air horns
-    default: synth(kind);
-  }
+// play one game event with the host's chosen sound
+export function sfx(kind, { force, id } = {}) {
+  if (!soundOn && !force) return;
+  if (!SOUND_LIB[kind]) return synth(kind);           // small UI sounds (pick)
+  const f = id ? (SOUND_LIB[kind].find(x => x.id === id) || null) : chosen(kind);
+  if (!f) return;                                      // "بدون صوت"
+  if (f.synth) return synth(f.synth);
+  if (kind === 'win') stopSounds();
+  if (!playFile({ ...f, fallback: kind })) synth(kind);
+}
+
+// ---------- text that always fits ----------
+// Elements with data-fit="<min px>" shrink their font until the whole text is visible
+// inside their box (nothing cut off, no "…").
+export function fitText(root = document) {
+  root.querySelectorAll('[data-fit]').forEach(el => {
+    el.style.fontSize = '';
+    if (!el.clientWidth) return;
+    let fs = parseFloat(getComputedStyle(el).fontSize); const min = +el.dataset.fit || 9; let n = 0;
+    while ((el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) && fs > min && n++ < 60) { fs -= .5; el.style.fontSize = fs + 'px'; }
+  });
+}
+// shrink an input's font so its whole value is visible
+let measureCv;
+export function fitInput(inp, max = 17, min = 10) {
+  measureCv = measureCv || document.createElement('canvas'); const g = measureCv.getContext('2d');
+  const cs = getComputedStyle(inp); const avail = inp.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
+  let fs = max;
+  for (; fs > min; fs -= .5) { g.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`; if (g.measureText(inp.value || inp.placeholder || '').width <= avail) break; }
+  inp.style.setProperty('font-size', fs + 'px', 'important');
+}
+let fitT; addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => { fitText(); document.querySelectorAll('[data-fitin]').forEach(i => fitInput(i)); }, 120); });
+document.fonts?.ready?.then(() => fitText());
+// re-fit whenever the page's boxes change size (images loading, rotation, new content)
+if (typeof ResizeObserver !== 'undefined') {
+  let raf = 0, t1, t2; const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); clearTimeout(t1); clearTimeout(t2); raf = requestAnimationFrame(() => fitText()); t1 = setTimeout(() => fitText(), 250); t2 = setTimeout(() => fitText(), 800); });
+  const watch = () => { const v = document.getElementById('view'); if (v) { ro.observe(v); new MutationObserver(() => v.querySelectorAll('.game,.answers,.slots,.scoreboard,.dock,.home,.page,.results2').forEach(e => ro.observe(e))).observe(v, { childList: true, subtree: true }); } };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', watch); else watch();
 }
 
 // ---------- confetti ----------

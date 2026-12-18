@@ -1,12 +1,12 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle } from './util.js?v=202612181210';
-import * as G from './game.js?v=202612181210';
-import * as repo from './repo.js?v=202612181210';
-import * as db from './db.js?v=202612181210';
-import { PRESET_CLUBS } from './clubs.js?v=202612181210';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181210';
-import { avatarSrc as avSrc } from './avatar.js?v=202612181210';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds } from './ui-common.js?v=202612181210';
+import { esc, toast, shuffle } from './util.js?v=202612181246';
+import * as G from './game.js?v=202612181246';
+import * as repo from './repo.js?v=202612181246';
+import * as db from './db.js?v=202612181246';
+import { PRESET_CLUBS } from './clubs.js?v=202612181246';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612181246';
+import { avatarSrc as avSrc } from './avatar.js?v=202612181246';
+import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds } from './ui-common.js?v=202612181246';
 
 let ctx, game, lastTotals = null, busy = false;
 
@@ -21,7 +21,7 @@ export function mountGame(view, c) {
   draw();
   autoPrompt();
 }
-export function unmountGame() { document.body.classList.remove('in-game'); document.querySelector('.paused')?.remove(); }
+export function unmountGame() { document.body.classList.remove('in-game'); stopSounds(); document.querySelector('.paused')?.remove(); }
 
 const comp = i => game.competitors[i];
 const save = () => ctx.save(game);
@@ -34,10 +34,9 @@ function scoreboardHTML() {
   const max = Math.max(...t.map(x => x.score));
   return `<div class="scoreboard">${game.competitors.map((c, i) => `
     <div class="sb ${t[i].score === max && max > 0 ? 'lead' : ''}" style="--c:${c.color}" data-sb="${i}">
-      <img class="ph ${c.avatar ? (c.avatar.startsWith('gen:') ? 'gen' : '') : 'sil'}" src="${esc(avatarSrc(c))}" alt="">
-      <span class="st" title="إجابات صحيحة / خاطئة"><span style="color:var(--neon)">✓${t[i].correct}</span> <span style="color:#ff8a95">✗${t[i].wrong}</span></span>
-      ${ICON.crown}
-      <div class="lbl"><span class="sc">${t[i].score}</span><span class="nm">${esc(c.name)}</span></div>
+      <div class="top"><span class="st" title="إجابات صحيحة / خاطئة"><span style="color:var(--neon)">✓${t[i].correct}</span> <span style="color:#ff8a95">✗${t[i].wrong}</span></span>${ICON.crown}</div>
+      <div class="pic"><img class="ph ${c.avatar ? (c.avatar.startsWith('gen:') ? 'gen' : '') : 'sil'}" src="${esc(avatarSrc(c))}" alt=""></div>
+      <div class="lbl"><span class="sc">${t[i].score}</span><span class="nm" data-fit="9">${esc(c.name)}</span></div>
     </div>`).join('')}</div>`;
 }
 
@@ -48,18 +47,18 @@ function roundNoHTML(r) {
 function clubsBoard(r) {
   return `<div class="board">${roundNoHTML(r)}<div class="slots">${r.clubs.map((s, i) => {
     const c = comp(s.by);
-    if (!s.club) return `<button class="slot" style="--c:${c.color}" data-slot="${i}" aria-label="اختيار ${esc(c.name)}"><span class="num">${s.slot}</span><span class="q">?</span><span class="cn muted">${esc(c.name)}</span></button>`;
-    return `<button class="slot filled" style="--c:${c.color}" data-slot="${i}"><span class="by">اختيار ${esc(c.name)}</span><span class="num">${s.slot}</span>${logoImg(s.club, 64)}<span class="cn">${esc(s.club.ar || s.club.en)}</span></button>`;
+    if (!s.club) return `<button class="slot" style="--c:${c.color}" data-slot="${i}" aria-label="اختيار ${esc(c.name)}"><span class="by" data-fit="7"><b>${s.slot}</b> <span class="w">دور </span>${esc(c.name)}</span><span class="lg"><span class="q">?</span></span><span class="cn muted" data-fit="8">اضغط للاختيار</span></button>`;
+    return `<button class="slot filled" style="--c:${c.color}" data-slot="${i}"><span class="by" data-fit="7"><b>${s.slot}</b> <span class="w">اختيار </span>${esc(c.name)}</span><span class="lg">${logoImg(s.club, 128)}</span><span class="cn" data-fit="8">${esc(s.club.ar || s.club.en)}</span></button>`;
   }).join('')}</div></div>`;
 }
 
 function promptBoard(r) {
   let inner;
   if (r.type === 'club') {
-    inner = r.club ? `<div class="prompt-card" data-prompt>${logoImg(r.club, 110, 'logo')}<div><small class="muted">اذكروا لاعباً لعب لـ</small><b>${esc(r.club.ar || r.club.en)}</b><span class="muted small">${esc(r.club.country || '')}</span></div></div>`
+    inner = r.club ? `<div class="prompt-card" data-prompt>${logoImg(r.club, 110, 'logo')}<div><small class="muted">اذكروا لاعباً لعب لـ</small><b data-fit="12">${esc(r.club.ar || r.club.en)}</b><span class="muted small">${esc(r.club.country || '')}</span></div></div>`
       : `<div class="prompt-card empty" data-prompt>${busy ? '<span class="spinner"></span>&nbsp; جاري اختيار نادٍ…' : 'اضغط لاختيار النادي'}</div>`;
   } else {
-    inner = r.player ? `<div class="prompt-card" data-prompt>${playerImg(r.player.image, r.player.nameAr)}<div><small class="muted">${r.legend ? 'أسطورة · ' : ''}اذكروا نادياً لعب له</small><b>${esc(r.player.nameAr || r.player.nameEn)}</b><bdi class="muted small">${esc(r.player.nameEn || '')}</bdi></div></div>`
+    inner = r.player ? `<div class="prompt-card" data-prompt>${playerImg(r.player.image, r.player.nameAr)}<div><small class="muted">${r.legend ? 'أسطورة · ' : ''}اذكروا نادياً لعب له</small><b data-fit="12">${esc(r.player.nameAr || r.player.nameEn)}</b><bdi class="muted small">${esc(r.player.nameEn || '')}</bdi></div></div>`
       : `<div class="prompt-card empty" data-prompt>${busy ? '<span class="spinner"></span>&nbsp; جاري اختيار لاعب موثّق…' : 'اضغط لاختيار اللاعب (بحث بالعربي أو الإنجليزي)'}</div>`;
   }
   return `<div class="board">${roundNoHTML(r)}${inner}</div>`;
@@ -70,7 +69,7 @@ function cellHTML(check, revealed, label) {
   if (!revealed) return `<div class="cell"><span class="dot" style="border-color:#5c7a66;background:#2d4a37"></span></div>`;
   const k = check.result === 'yes' ? 'yes' : check.result === 'no' ? 'no' : 'unc';
   const inner = k === 'yes' ? ICON.yes : k === 'no' ? ICON.no : '؟';
-  return `<div class="cell ${k}" title="${esc(check.reason || '')}"><span class="mark" style="animation-delay:${check.delay || 0}ms">${inner}</span>${label ? `<span class="clabel">${esc(label)}</span>` : ''}</div>`;
+  return `<div class="cell ${k}" title="${esc(check.reason || '')}"><span class="mark" style="animation-delay:${check.delay || 0}ms">${inner}</span>${label ? `<span class="clabel" data-fit="7">${esc(label)}</span>` : ''}</div>`;
 }
 
 function answersHTML(r) {
@@ -82,9 +81,8 @@ function answersHTML(r) {
       const treble = a.revealed && yes === 3;
       const unc = a.revealed ? a.checks.map((x, k) => x.result === 'uncertain' ? k : -1).filter(k => k >= 0) : [];
       return `<div class="ans ${has ? 'has' : ''} ${a.revealed ? 'done' : ''} ${treble ? 'treble' : ''}" style="--c:${c.color}" data-ans="${i}" role="button" tabindex="0">
-        ${treble ? '<span class="tagT">ثلاثية!</span>' : has && !a.revealed ? '<span class="ready">جاهز للكشف</span>' : ''}
         <div class="who"><div class="pimg">${playerImg(a.player?.image || avatarSrc(c), a.player?.nameAr || '')}${a.revealed ? `<span class="pts">${G.points(game, r, a)}</span>` : ''}</div>
-          <div class="meta"><small>${esc(c.name)}</small><b>${a.skip ? 'لم يُجب' : esc(a.player ? (a.player.nameAr || a.player.nameEn) : '؟')}</b></div></div>
+          <div class="meta"><small>${esc(c.name)}${treble ? ' <span class="tagT">ثلاثية!</span>' : has && !a.revealed ? ' <span class="ready">جاهز للكشف</span>' : ''}</small><b data-fit="8">${a.skip ? 'لم يُجب' : esc(a.player ? (a.player.nameAr || a.player.nameEn) : '؟')}</b></div></div>
         <div class="cells">${[0, 1, 2].map(k => cellHTML(has && !a.skip ? (a.checks[k] || null) : (a.skip && a.revealed ? { result: 'no', reason: 'لم يُجب' } : null), a.revealed)).join('')}</div>
       </div>${unc.map(k => decideHTML(i, k, r.clubs[k].club, a.checks[k])).join('')}`;
     }
@@ -93,8 +91,7 @@ function answersHTML(r) {
     const img = r.type === 'club' ? playerImg(a.player?.image || avatarSrc(c), '') : (a.club ? logoImg(a.club, 58) : playerImg(avatarSrc(c), ''));
     const check = has ? { result: a.skip ? 'no' : a.result, reason: a.reason } : null;
     return `<div class="ans ${has ? 'has' : ''} ${a.revealed ? 'done' : ''}" style="--c:${c.color};--n:1" data-ans="${i}" role="button" tabindex="0">
-      ${has && !a.revealed ? '<span class="ready">جاهز للكشف</span>' : ''}
-      <div class="who"><div class="pimg">${img}${a.revealed ? `<span class="pts">${G.points(game, r, a)}</span>` : ''}</div><div class="meta"><small>${esc(c.name)}</small><b>${esc(label)}</b></div></div>
+      <div class="who"><div class="pimg">${img}${a.revealed ? `<span class="pts">${G.points(game, r, a)}</span>` : ''}</div><div class="meta"><small>${esc(c.name)}${has && !a.revealed ? ' <span class="ready">جاهز للكشف</span>' : ''}</small><b data-fit="8">${esc(label)}</b></div></div>
       <div class="cells">${cellHTML(check, a.revealed, a.revealed ? (a.reason || '') : '')}</div>
     </div>${a.revealed && a.result === 'uncertain' ? decideHTML(i, -1, r.type === 'club' ? r.club : a.club, a) : ''}`;
   }).join('')}</div>`;
@@ -109,9 +106,9 @@ function decideHTML(ai, k, club, check) {
 function bannerHTML(r) {
   const o = G.roundOutcome(game, r);
   if (!o) return '';
-  if (o.kind === 'none') return `<div class="banner soft">لا نقاط في الجولة ${r.n}</div>`;
+  if (o.kind === 'none') return `<span class="banner soft">لا نقاط في الجولة ${r.n}</span>`;
   const names = o.comps.map(i => comp(i).name);
-  return o.kind === 'tie' ? `<div class="banner">تعادل في الجولة ${r.n}: ${esc(names.join(' و '))}</div>` : `<div class="banner">الجولة ${r.n} لـ ${esc(names[0])}</div>`;
+  return o.kind === 'tie' ? `<span class="banner">تعادل في الجولة ${r.n}: ${esc(names.join(' و '))}</span>` : `<span class="banner">الجولة ${r.n} لـ ${esc(names[0])}</span>`;
 }
 
 function draw() {
@@ -120,6 +117,8 @@ function draw() {
   el.innerHTML = scoreboardHTML() + (r.type === 'clubs3' ? clubsBoard(r) : promptBoard(r)) + answersHTML(r);
   drawDock();
   wire(el);
+  fitText(el);
+  el.querySelectorAll('img').forEach(im => im.complete || im.addEventListener('load', () => fitText(el), { once: true }));
   // score gain bubbles
   const t = G.totals(game).map(x => x.score);
   if (lastTotals) t.forEach((v, i) => { const d = v - lastTotals[i]; if (d) { const sb = el.querySelector(`[data-sb="${i}"]`); sb?.insertAdjacentHTML('beforeend', `<span class="gain">${d > 0 ? '+' : ''}${d}</span>`); } });
@@ -146,9 +145,11 @@ function drawDock() {
   const r = R(), h = nextHint(r);
   const d = document.getElementById('dock'); if (!d) return;
   const out = bannerHTML(r);
-  d.innerHTML = `<div class="in"><button class="btn sm ghost" id="g-menu" aria-label="قائمة المقدم">☰</button>${out ? `<span class="hint">${out}</span>` : `<span class="hint">${esc(h.text)}</span>`}
+  d.innerHTML = `<div class="in"><button class="btn sm ghost" id="g-menu" aria-label="قائمة المقدم">☰</button>${document.fullscreenEnabled || document.webkitFullscreenEnabled ? `<button class="btn sm ghost wide-only" id="g-fs" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>` : ''}${out ? `<span class="hint" data-fit="9">${out}</span>` : `<span class="hint" data-fit="9">${esc(h.text)}</span>`}
     ${h.all ? '<button class="btn sm" id="g-all">كشف الكل</button>' : ''}${h.act ? `<button class="btn ${h.primary ? 'primary' : ''}" id="g-act">${esc(h.label)}</button>` : ''}</div>`;
   d.querySelector('#g-menu').onclick = menu;
+  d.querySelector('#g-fs') && (d.querySelector('#g-fs').onclick = toggleFull);
+  fitText(d);
   d.querySelector('#g-act') && (d.querySelector('#g-act').onclick = h.act);
   d.querySelector('#g-all') && (d.querySelector('#g-all').onclick = revealAll);
 }
@@ -191,13 +192,13 @@ async function onAnswer(i) {
   if (a.revealed) return answerMenu(i);
   if (r.type === 'clubs3') {
     if (r.clubs.some(s => !s.club)) return toast('اختاروا الأندية الثلاثة أولاً');
-    const p = await pickPlayer({ title: `إجابة ${c.name}`, hint: `لاعب لعب لـ: ${r.clubs.map(s => s.club.ar).join(' · ')}`, used: G.usedPlayerIds(game), allowSkip: true });
+    const p = await pickPlayer({ title: `إجابة ${c.name}`, used: G.usedPlayerIds(game), allowSkip: true, hideClubs: true });
     if (!p) return;
     if (p.skip) { a.skip = true; a.player = null; a.checks = []; }
     else { a.skip = false; a.player = { id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '' }; await computeChecks(r, a); }
   } else if (r.type === 'club') {
     if (!r.club) return toast('اختر النادي أولاً');
-    const p = await pickPlayer({ title: `إجابة ${c.name}`, hint: `لاعب لعب لـ ${r.club.ar}`, used: G.usedPlayerIds(game), allowSkip: true });
+    const p = await pickPlayer({ title: `إجابة ${c.name}`, used: G.usedPlayerIds(game), allowSkip: true, hideClubs: true });
     if (!p) return;
     if (p.skip) { a.skip = true; a.player = null; }
     else {
@@ -235,20 +236,20 @@ function reveal(i) {
   const r = R(), a = r.answers[i];
   if (a.revealed || !(a.player || a.club || a.skip)) return;
   a.revealed = true;
-  if (r.type === 'clubs3') a.checks.forEach((c, k) => { if (c) c.delay = k * 280; });
+  if (r.type === 'clubs3') a.checks.forEach((c, k) => { if (c) c.delay = k * 650; });
   save(); draw();
   const yes = r.type === 'clubs3' ? a.checks.filter(c => c?.result === 'yes').length : (a.result === 'yes' ? 1 : 0);
   // one sound per mark, timed with the ✓/✗ flip animation
-  if (r.type === 'clubs3') a.checks.forEach((c, k) => c && c.result !== 'uncertain' && setTimeout(() => sfx(c.result === 'yes' ? 'yes' : 'no'), k * 280 + 120));
+  if (r.type === 'clubs3') a.checks.forEach((c, k) => c && c.result !== 'uncertain' && setTimeout(() => sfx(c.result === 'yes' ? 'yes' : 'no'), k * 650 + 150));
   else sfx(yes ? 'yes' : 'no');
-  if (r.type === 'clubs3' && yes === 3) setTimeout(() => { sfx('treble'); confetti(1600); }, 950);
-  setTimeout(() => r.type === 'clubs3' && a.checks.forEach(c => c && delete c.delay), 1200);
+  if (r.type === 'clubs3' && yes === 3) setTimeout(() => { sfx('treble'); confetti(2200); }, 2000);
+  setTimeout(() => r.type === 'clubs3' && a.checks.forEach(c => c && delete c.delay), 2200);
 }
 
 async function revealAll() {
   const r = R();
   for (let i = 0; i < r.answers.length; i++) {
-    if (!r.answers[i].revealed && (r.answers[i].player || r.answers[i].club || r.answers[i].skip)) { reveal(i); await new Promise(s => setTimeout(s, 1100)); }
+    if (!r.answers[i].revealed && (r.answers[i].player || r.answers[i].club || r.answers[i].skip)) { const yes3 = r.type === 'clubs3' && r.answers[i].checks.filter(c => c?.result === 'yes').length === 3; reveal(i); await new Promise(s => setTimeout(s, r.type === 'clubs3' ? (yes3 ? 3600 : 2300) : 1300)); }
   }
 }
 
@@ -269,7 +270,7 @@ async function onPrompt() {
     if (!c) return;
     r.club = { id: c.id, ar: c.ar, en: c.en, logo: c.customLogo || c.logo || '', country: c.country || '' };
   } else {
-    const p = await pickPlayer({ title: 'لاعب الجولة', used: G.usedPlayerIds(game) });
+    const p = await pickPlayer({ title: 'لاعب الجولة', used: G.usedPlayerIds(game), hideClubs: true });
     if (!p) return;
     if ((p.career || []).filter(t => t.status === 'verified').length < 1) toast('تنبيه: هذا اللاعب ليس له أندية موثّقة كافية', 'bad');
     r.player = { id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '' };
@@ -328,6 +329,7 @@ async function finish() {
 function menu() {
   const r = R();
   const m = modal({ title: 'لوحة المقدم', body: `<div class="row">
+    <button class="btn" data-a="fs">${document.fullscreenElement ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'}</button>
     <button class="btn" data-a="pause">${game.paused ? 'استئناف' : 'إيقاف مؤقت'}</button>
     <button class="btn" data-a="scores">تعديل النقاط</button>
     ${r.type !== 'clubs3' && !roundLocked(r) ? `<button class="btn" data-a="replace">تبديل ${r.type === 'club' ? 'النادي' : 'اللاعب'}</button>` : ''}
@@ -342,6 +344,7 @@ function menu() {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a; m.close();
     if (a === 'pause') togglePause();
+    if (a === 'fs') toggleFull();
     if (a === 'scores') editScores();
     if (a === 'replace') onPrompt();
     if (a === 'auto') autoPrompt(true);
@@ -351,6 +354,12 @@ function menu() {
     if (a === 'restart') { if (await confirmBox('إعادة اللعبة؟ ستُصفّر النقاط والجولات.', { danger: true, ok: 'إعادة' })) { const ng = G.newGame({ names: game.competitors.map(c => c.name), avatars: game.competitors.map(c => c.avatar), mode: game.mode, rounds: game.totalRounds, scoring: game.scoring }); ctx.setGame(ng); await ctx.save(ng); game = ng; lastTotals = null; draw(); autoPrompt(); } }
     if (a === 'home') location.hash = '#home';
   };
+}
+
+export function toggleFull() {
+  const d = document;
+  if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  else { const el = d.documentElement; const f = el.requestFullscreen || el.webkitRequestFullscreen; if (f) Promise.resolve(f.call(el)).catch(() => toast('ملء الشاشة غير مدعوم في هذا المتصفح')); else toast('ملء الشاشة غير مدعوم في هذا المتصفح — في الآيفون: مشاركة ← إضافة إلى الشاشة الرئيسية'); }
 }
 
 function togglePause() {
@@ -385,20 +394,18 @@ export function mountResults(view, c) {
   const order = f.ranking; // sorted by score
   const podiumOrder = [order[1], order[0], order[2]].filter(Boolean); // 2nd · 1st · 3rd (RTL: first item on the right)
   const title = f.tie ? 'تعادل!' : `${g.competitors[f.winners[0]].name}!`;
-  view.innerHTML = `<div class="results"><div class="rays"></div>
-    <span class="pill">النتيجة النهائية</span><br><h2>${esc(title)}</h2>
-    ${f.tie ? `<p style="font-weight:800;margin:0">الفائزون: ${esc(f.winners.map(i => g.competitors[i].name).join(' و '))}</p>` : '<p style="font-weight:800;margin:0">الفائز باللعبة</p>'}
-    ${ICON.trophy}
-    <div class="podium">${podiumOrder.map(o => { const cc = g.competitors[o.i]; const rk = o.rank === 1 ? 'r1' : o.rank === 2 ? 'r2' : 'r3'; return `
-      <div class="pod ${rk}" style="--c:${cc.color}"><img class="pav" src="${esc(avSrc(cc.avatar, cc.color) || SIL(cc.color))}" alt=""><span class="pn">${esc(cc.name)}</span>
+  document.body.classList.add('fit', 'no-tabs');
+  view.innerHTML = `<div class="results2"><div class="rays"></div>
+    <div class="r-head"><span class="pill">النتيجة النهائية</span><div class="r-title"><span class="trophy2">${ICON.trophy}</span><h2 data-fit="18">${esc(title)}</h2></div>
+      <p>${f.tie ? `الفائزون: ${esc(f.winners.map(i => g.competitors[i].name).join(' و '))}` : 'الفائز باللعبة'}</p></div>
+    <div class="r-pod">${podiumOrder.map(o => { const cc = g.competitors[o.i]; const rk = o.rank === 1 ? 'r1' : o.rank === 2 ? 'r2' : 'r3'; return `
+      <div class="pod2 ${rk}" style="--c:${cc.color}"><img class="pav" src="${esc(avSrc(cc.avatar, cc.color) || SIL(cc.color))}" alt=""><span class="pn" data-fit="9">${esc(cc.name)}</span>
       <div class="col"><span class="rk">${o.rank}</span><b>${o.score}</b><span>نقطة</span></div></div>`; }).join('')}</div>
-  </div>
-  <div class="panel" style="max-width:780px;margin:16px auto"><h3>الإحصائيات</h3>
-    <table class="stats-t"><thead><tr><th>المتسابق</th><th>النقاط</th><th>صحيحة</th><th>خاطئة</th><th>ثلاثيات</th><th>الترتيب</th></tr></thead>
-    <tbody>${order.map(o => `<tr><td style="color:${g.competitors[o.i].color};font-weight:900">${esc(g.competitors[o.i].name)}</td><td><b>${o.score}</b></td><td>${t[o.i].correct}</td><td>${t[o.i].wrong}</td><td>${t[o.i].trebles}</td><td>${o.rank}</td></tr>`).join('')}</tbody></table>
-    <p class="muted small">النمط: ${esc(G.MODES[g.mode].name)} · ${g.rounds.filter(r => r.answers.some(a => a.revealed)).length} جولات</p>
-    <div class="row" style="margin-top:10px"><button class="btn primary" id="again">لعبة جديدة بنفس المتسابقين</button><a class="btn" href="#home">إعدادات جديدة</a><a class="btn ghost" href="#history">سجل الألعاب</a></div>
+    <div class="r-stats"><table><thead><tr><th>المتسابق</th><th>النقاط</th><th>صحيحة</th><th>خاطئة</th><th>ثلاثيات</th></tr></thead>
+      <tbody>${order.map(o => `<tr><td style="color:${g.competitors[o.i].color};font-weight:900">${o.rank}. ${esc(g.competitors[o.i].name)}</td><td><b>${o.score}</b></td><td>${t[o.i].correct}</td><td>${t[o.i].wrong}</td><td>${t[o.i].trebles}</td></tr>`).join('')}</tbody></table></div>
+    <div class="r-btns"><button class="btn primary" id="again">لعبة جديدة بنفس المتسابقين</button><a class="btn" href="#home">إعدادات جديدة</a><a class="btn ghost" href="#history">سجل الألعاب</a></div>
   </div>`;
+  fitText(view);
   sfx('win'); confetti(5000);
   view.querySelector('#again').onclick = async () => {
     const ng = G.newGame({ names: g.competitors.map(x => x.name), avatars: g.competitors.map(x => x.avatar), mode: g.mode, rounds: g.totalRounds, scoring: g.scoring });
