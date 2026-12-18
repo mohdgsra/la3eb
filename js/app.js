@@ -173,6 +173,7 @@ async function mountSettings() {
     <li><b>Wikidata</b> — هوية اللاعب، المسيرة، عدد المباريات الرسمية مع كل نادٍ، الإعارات، الجنسية، تاريخ الميلاد.</li>
     <li><b>ويكيبيديا</b> — شعارات الأندية (صورة صندوق المعلومات) وروابط المقالات.</li>
     <li><b>Wikimedia Commons</b> — صور اللاعبين والأعلام مع صفحة الترخيص لكل صورة.</li></ul>
+    ${wd.netLog.length ? `<details class="sum"><summary>آخر أخطاء الاتصال (${wd.netLog.length})</summary><div class="code" id="netlog">${esc(wd.netLog.map(x => x.at.slice(11, 19) + ' ' + x.error + ' ' + x.url).join('\n'))}</div></details>` : ''}
     <p class="muted small">لا يُستخدم أي مفتاح سري في الموقع. لا تُخترع أي معلومة: ما لا يمكن توثيقه يظهر «غير مؤكد».</p></div>`;
   view.querySelector('#sb-save') && (view.querySelector('#sb-save').onclick = async () => {
     const u = view.querySelector('#sb-url').value.trim(), k = view.querySelector('#sb-key').value.trim();

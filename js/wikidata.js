@@ -20,7 +20,8 @@ let online = true;
 const listeners = new Set();
 export function onNet(fn) { listeners.add(fn); fn(online); }
 function setOnline(v) { if (v !== online) { online = v; listeners.forEach(f => f(v)); } }
-export function isOnline() { return online && navigator.onLine !== false; }
+export function isOnline() { return navigator.onLine !== false; }
+export const netLog = [];
 
 async function getJSON(url, { timeout = 20000, tries = 2 } = {}) {
   let lastErr;
@@ -41,7 +42,8 @@ async function getJSON(url, { timeout = 20000, tries = 2 } = {}) {
       if (e.name === 'TypeError' || e.name === 'AbortError') { /* network */ }
     }
   }
-  if (lastErr && (lastErr.name === 'TypeError' || lastErr.name === 'AbortError')) { setOnline(false); throw new NetError('لا يوجد اتصال بالإنترنت أو المصدر لا يستجيب'); }
+  netLog.unshift({ at: new Date().toISOString(), url: url.slice(0, 160), error: (lastErr && (lastErr.name + ': ' + lastErr.message)) || '?' }); netLog.length = Math.min(netLog.length, 10);
+  if (lastErr && (lastErr.name === 'TypeError' || lastErr.name === 'AbortError')) { if (navigator.onLine === false) setOnline(false); throw new NetError('لا يوجد اتصال بالإنترنت أو المصدر لا يستجيب'); }
   throw lastErr;
 }
 
