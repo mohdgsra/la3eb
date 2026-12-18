@@ -615,3 +615,4 @@ body.fit{bottom:auto;height:var(--app-h,100%);padding-bottom:var(--ios-bar,0px)}
   .game.solo.list{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"st st" "sq sq" "board found"}
 }
 .solo-stats .lives{white-space:nowrap;letter-spacing:0;font-size:clamp(13px,2.3vh,22px)!important}
+.mode-pick .btn.primary small{color:#24410a}
