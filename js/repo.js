@@ -1,10 +1,10 @@
 // Smart memory: database first, internet second, then save what was verified.
-import * as db from './db.js?v=202612181623';
-import * as wd from './wikidata.js?v=202612181623';
-import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181623';
+import * as db from './db.js?v=202612181710';
+import * as wd from './wikidata.js?v=202612181710';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612181710';
 const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
 const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
-import { matchScore, norm } from './util.js?v=202612181623';
+import { matchScore, norm } from './util.js?v=202612181710';
 
 const STALE_DAYS = 30;
 const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > STALE_DAYS;
@@ -214,4 +214,25 @@ export async function randomTrio({ usedClubs = new Set(), usedCombos = new Set()
   }
   // fallback (no index, e.g. offline the first time): three random clubs
   return { ids: shuffle(PRESET_CLUBS.filter(c => !usedClubs.has(c.id))).slice(0, 3).map(c => c.id), example: null, answers: [] };
+}
+
+
+// Correct answers for three clubs (most famous first), with name + photo, for
+// showing after a wrong answer. Uses the trio index, then saved players.
+export async function trioAnswers(clubIds, { exclude = [], limit = 3 } = {}) {
+  const idx = await loadTrioIndex();
+  let ids = idx.filter(x => clubIds.every(c => x.cs.includes(c)) && !exclude.includes(x.p)).sort((a, b) => b.f - a.f).map(x => x.p);
+  if (!ids.length) {
+    const local = await localPlayers();
+    ids = local.filter(p => !exclude.includes(p.id) && clubIds.every(c => checkPlayerClub(p, c).result === 'yes')).map(p => p.id);
+  }
+  ids = ids.slice(0, limit);
+  if (!ids.length) return [];
+  const out = [];
+  for (const id of ids) { const p = await db.get('players', id); if (p) out.push({ id, nameAr: p.nameAr, nameEn: p.nameEn, image: p.image?.url || '' }); }
+  const missing = ids.filter(id => !out.some(o => o.id === id));
+  if (missing.length && wd.isOnline()) {
+    try { (await wd.playerSummaries(missing)).forEach(x => out.push({ id: x.id, nameAr: x.nameAr, nameEn: x.nameEn, image: x.image || '' })); } catch {}
+  }
+  return ids.map(id => out.find(o => o.id === id)).filter(Boolean);
 }
