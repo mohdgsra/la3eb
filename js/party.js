@@ -1,21 +1,22 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612190947';
-import * as db from './db.js?v=202612190947';
-import * as G from './game.js?v=202612190947';
-import * as repo from './repo.js?v=202612190947';
-import * as wd from './wikidata.js?v=202612190947';
-import { avatarSrc as avSrc } from './avatar.js?v=202612190947';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612190947';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612190947';
+import { esc, toast, shuffle } from './util.js?v=202612191001';
+import * as db from './db.js?v=202612191001';
+import * as G from './game.js?v=202612191001';
+import * as repo from './repo.js?v=202612191001';
+import * as wd from './wikidata.js?v=202612191001';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191001';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191001';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191001';
+import * as room from './room.js?v=202612191001';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
   risk: { name: 'ريسك', icon: '⚠️', desc: 'لوحة ٤ فئات × ٤ أسئلة (٥ / ١٠ / ٢٠ / ٤٠). كل متسابق يختار سؤاله.', file: 'risk' },
   kaweer: { name: 'من اللاعب؟', icon: '🕵️', desc: '٥ أدلة تنكشف واحد واحد، ٣٠ ثانية لكل دليل. اللي يغلط يسكت لين الدليل الجاي، واللي يعرف بدري ياخذ نقاط أكثر.', file: 'kaweer' },
   tashkela: { name: 'التشكيلة', icon: '📋', desc: 'تشكيلة مباراة مشهورة ناقص منها لاعبين. صح +١ وخطأ −١.', file: 'lineups' },
-  meen: { name: 'مين في الصورة', icon: '👥', desc: 'تشكيلة كاملة. كل واحد بدوره يسمّي لاعب خلال ٣٠ ثانية — اللي يغلط أو يخلص وقته يطلع. كل لاعب صح = نقطة.', file: 'lineups' },
+  meen: { name: 'مين في الصورة', icon: '👥', desc: 'صورة الفريق الجماعية قبل المباراة. كل واحد بدوره يسمّي لاعب من الصورة خلال ٣٠ ثانية، والمقدم يكشفه في التشكيلة لو صح — اللي يغلط أو يخلص وقته يطلع. كل لاعب صح = نقطة.', file: 'lineups' },
   ehbed: { name: 'اهبد صح', icon: '🎭', desc: 'سؤال رقمي. الباقين يكتبون إجابتين خطأ للتمويه، وصاحب الدور يختار من الثلاث.', file: 'ehbed' },
 };
 const BANK_CHAIN = [1, 2, 4, 6, 8, 10];
@@ -23,10 +24,20 @@ const BANK_SECONDS = 120;
 const LENGTHS = { short: 1, normal: 2, long: 3 };
 
 let view, st, timer = null, qcache = {};
-const save = () => db.setMeta('partyGame', st);
+// mode: 'local' (one device) · 'display' (TV/laptop shows the game, host controls from his phone)
+//       · 'remote' (the host's phone: sees answers, sends every action to the display)
+let mode = 'local', link = null;
+const hostView = () => mode === 'remote';
+const save = () => { bcast(); return mode === 'remote' ? null : db.setMeta('partyGame', st); };
 const comp = i => st.comps[i];
 const cur = () => st.turn % st.comps.length;
 
+let tpCache = null;
+async function teamPhotos() {
+  if (tpCache) return tpCache;
+  try { const r = await fetch('data/q/teamphotos.json', { cache: 'no-cache' }); tpCache = r.ok ? await r.json() : {}; } catch { tpCache = {}; }
+  return tpCache;
+}
 async function loadQ(file) {
   if (qcache[file]) return qcache[file];
   const r = await fetch(`data/q/${file}.json`, { cache: 'no-cache' });
@@ -34,6 +45,62 @@ async function loadQ(file) {
   const flags = new Set(((await db.getMeta('qflags')) || []).filter(f => f.hide).map(f => f.id));
   const list = (await r.json()).filter(x => !flags.has(x.id));
   return (qcache[file] = list);
+}
+
+// ---------- display screen + host phone ----------
+function bcast() {
+  if (mode !== 'display' || !link || !st) return;
+  const { used, ...rest } = st;
+  const ph = {}; (st.q?.xi || []).forEach(p => { const u = photoOf(p); if (u) ph[p.qid || p.en] = u; });
+  const tl = {}; (st.q?.teams || []).forEach(t => { const u = teamLogo(t); if (u) tl[teamKey(t)] = u; });
+  link.pub(link.down, { t: 'st', st: rest, ph, tl });
+}
+function tick(left) { if (mode === 'display' && link) link.pub(link.down, { t: 'tick', left }); }
+async function openDisplay() {
+  try {
+    if (!link) {
+      toast('جاري تجهيز شاشة العرض…');
+      await room.loadLibs();
+      const code = String(10000 + Math.floor(Math.random() * 90000));
+      const r = await room.relay();
+      link = { r, code, kind: r.kind, down: room.T(code) + '-rd', up: room.T(code) + '-ru', pub: (t, m) => r.pub(t, m), seen: 0 };
+      await r.sub(link.up, m => {
+        if (!m) return;
+        link.seen = Date.now();
+        if (m.t === 'hello') { if (!link.joined) { link.joined = true; toast('📱 جوال المقدم متصل'); document.querySelector('.modal [data-x="close"]')?.click(); drawDock(); } bcast(); return; }
+        if (m.t === 'run' && H[m.name]) H[m.name](...(m.args || []));
+      });
+    }
+    mode = 'display'; document.body.classList.add('pt-display');
+    const url = location.href.split('#')[0].split('?')[0] + `#party/r-${link.code}${link.kind === 'n' ? '-n' : ''}`;
+    modal({ title: '📺 شاشة عرض', body: `<div class="invite"><div class="qr">${room.qrSVG(url, 230)}</div><div class="code">${link.code}</div>
+      <p class="muted small">المقدم يصوّر الباركود بجواله: يشوف الأجوبة عنده ويتحكم باللعبة، والشاشة هذي تعرض الأسئلة بس. الجواب ما يطلع على الشاشة إلا لما المقدم يضغط «📺 اعرض الجواب».</p></div>` });
+    draw();
+  } catch { toast('تعذّر فتح شاشة العرض — تأكد من الإنترنت', 'bad'); }
+}
+function closeDisplay() { mode = 'local'; document.body.classList.remove('pt-display'); try { link?.r.end(); } catch {} link = null; draw(); }
+async function mountRemote(code) {
+  mode = 'remote'; st = null; document.body.classList.add('pt-remote');
+  view.innerHTML = `<div class="party-loading"><span class="spinner"></span> جاري الاتصال بشاشة العرض ${esc(code.split('-')[0])}…</div>`;
+  try {
+    await room.loadLibs();
+    const [c, kind] = code.split('-');
+    const r = await room.relay(kind || 'm');
+    link = { r, code: c, down: room.T(c) + '-rd', up: room.T(c) + '-ru', pub: (t, m) => r.pub(t, m) };
+    await r.sub(link.down, m => {
+      if (!m || mode !== 'remote') return;
+      if (m.t === 'st') { st = m.st; st.used = []; pics = pics || { p: {}, t: {} }; Object.assign(pics.p, m.ph || {}); Object.assign(pics.t, m.tl || {}); draw(); }
+      if (m.t === 'tick' && st?.q) { st.q.left = m.left; view.querySelectorAll('.bk-time').forEach(t => { if (t.classList.contains('rk-time') || t.classList.contains('tt')) t.textContent = `⏱ ${m.left}`; else t.textContent = `⏱ ${Math.floor(m.left / 60)}:${String(m.left % 60).padStart(2, '0')}`; }); }
+    });
+    const hello = () => link?.pub(link.up, { t: 'hello' });
+    hello(); link.ping = setInterval(() => { if (!st) hello(); }, 3000);
+    setTimeout(() => { if (mode === 'remote' && !st) view.innerHTML = `<div class="party-loading">ما قدرت أوصل لشاشة العرض. تأكد إن الشاشة مفتوحة على «📺 شاشة عرض» وإن الجوال متصل بالإنترنت، وصوّر الباركود مرة ثانية.</div>`; }, 15000);
+  } catch { view.innerHTML = `<div class="party-loading">تعذّر الاتصال — تأكد من الإنترنت.</div>`; }
+}
+// every action goes through run(): on the host phone it is sent to the display, elsewhere it runs here
+function run(name, ...args) {
+  if (mode === 'remote') { link?.pub(link.up, { t: 'run', name, args }); return; }
+  H[name](...args);
 }
 
 // ---------- photos & crests (bundled database first; the host can ask for a missing one) ----------
@@ -76,13 +143,15 @@ const photoOf = p => pics?.p[p.qid || p.en] || null;
 export async function mountParty(v, arg) {
   view = v; stopTimer();
   document.body.classList.add('in-game');
+  if (arg && /^r-\d{5}/.test(arg)) return mountRemote(arg.slice(2));
+  if (mode === 'remote') { mode = 'local'; document.body.classList.remove('pt-remote'); }
   if (!arg) return drawHub();
   const saved = await db.getMeta('partyGame');
   if (arg === 'resume' && saved && !saved.over) { st = saved; if (st.q?.xi) await preparePics(st.q); else await loadPics(); return draw(); }
   if (!GAMES[arg]) return drawHub();
   await startGame(arg);
 }
-export function unmountParty() { stopTimer(); stopMusic(); if (turnTimer) { clearInterval(turnTimer); turnTimer = null; } }
+export function unmountParty() { stopTimer(); stopMusic(); if (turnTimer) { clearInterval(turnTimer); turnTimer = null; } if (mode === 'remote') { clearInterval(link?.ping); try { link?.r.end(); } catch {} link = null; mode = 'local'; document.body.classList.remove('pt-remote'); } }
 
 async function drawHub() {
   const saved = await db.getMeta('partyGame');
@@ -91,6 +160,7 @@ async function drawHub() {
     ${saved && !saved.over ? `<a class="panel resume" href="#party/resume"><div><b>لعبة جارية: ${esc(GAMES[saved.game].name)}</b><div class="muted small">${esc(saved.comps.map(c => `${c.name} ${c.score}`).join(' · '))}</div></div><span class="btn primary sm">استئناف</span></a>` : ''}
     <div class="ph-grid">${Object.entries(GAMES).map(([k, g]) => `<a class="ph-card" href="#party/${k}"><span class="ic">${g.icon}</span><b>${g.name}</b><small>${g.desc}</small></a>`).join('')}</div>
     <div class="ph-len"><span>طول الجمعة:</span>${Object.entries({ short: 'قصيرة', normal: 'الأنسب', long: 'طويلة' }).map(([k, n]) => `<button class="chip ${((saved?.len) || 'normal') === k ? 'on' : ''}" data-len="${k}">${n}</button>`).join('')}</div>
+    <p class="muted small">📺 <b>شاشة عرض:</b> داخل أي لعبة اضغط ☰ ← «شاشة عرض»، وصوّر الباركود بجوال المقدم: الأسئلة تطلع على الشاشة والأجوبة عندك بالجوال، وما يطلع الجواب على الشاشة إلا لما تضغط «📺 اعرض الجواب».</p>
     <p class="muted small">المتسابقين نفسهم اللي في الصفحة الرئيسية. أي معلومة تشوفها غلط، اضغط «⚠️ بلّغ عن خطأ» وتنحفظ في الإعدادات ← قاعدة البيانات.</p></div>`;
   view.querySelectorAll('[data-len]').forEach(b => b.onclick = async () => { await db.setMeta('partyLen', b.dataset.len); view.querySelectorAll('[data-len]').forEach(x => x.classList.toggle('on', x === b)); });
   const len = await db.getMeta('partyLen'); if (len) view.querySelectorAll('[data-len]').forEach(x => x.classList.toggle('on', x.dataset.len === len));
@@ -132,8 +202,15 @@ async function newTurn() {
     const hide = shuffle(x.xi.map((_, k) => k).filter(k => x.xi[k].line !== 'GK')).slice(0, 2);
     st.q = { ...x, hide, res: {}, shown: false };
   } else if (g === 'meen') {
-    const [x] = pick(list.filter(l => l.xi?.length === 11 && l.xi.filter(p => /[A-Za-z]/.test(p.name)).length <= 1)); st.used.push(x.id);
-    st.q = { ...x, found: {}, wrong: [0, 0, 0], count: [0, 0, 0], peek: false, left: TURN_SECONDS };
+    // only matches that have a real team photo (the XI posing before kick-off)
+    const tp = await teamPhotos();
+    const badPics = new Set(((await db.getMeta('qflags')) || []).filter(f => f.hide && f.photo).map(f => f.photo));
+    const ok = l => l.xi?.length === 11 && (tp[l.id] || []).some(ph => !badPics.has(ph.file));
+    let [x] = pick(list.filter(ok));
+    if (!x) [x] = pick(list.filter(l => l.xi?.length === 11 && l.xi.filter(p => /[A-Za-z]/.test(p.name)).length <= 1));   // no team photo yet: line-up only
+    st.used.push(x.id);
+    x = { ...x, photos: (tp[x.id] || []).filter(ph => !badPics.has(ph.file)) };
+    st.q = { ...x, found: {}, wrong: [0, 0, 0], count: [0, 0, 0], peek: false, left: TURN_SECONDS, pi: 0 };
   } else if (g === 'ehbed') {
     const [x] = pick(list); st.used.push(x.id);
     st.q = { ...x, fakes: ['', ''], opts: null, picked: null };
@@ -162,10 +239,14 @@ function draw() {
   wire();
   drawDock();
   fitText(view);
+  if (mode === 'remote') return;
   if (['bank'].includes(st.game) ? st.q.running : !st.q.shown) startMusic(); else stopMusic();
   if ((st.game === 'meen' && !st.q.reveal) || (st.game === 'kaweer' && !st.q.shown)) startTurnTimer();
 }
 
+// answer line: the host's phone always sees it (marked), the screen only once revealed
+const ansLine = (shown, a, label = 'الجواب') => shown ? `<div class="ans on">${label}: <b>${esc(a)}</b></div>`
+  : hostView() ? `<div class="ans host">🤫 للمقدم: <b>${esc(a)}</b></div>` : `<div class="ans">${label} مخفي</div>`;
 const flagBtn = () => `<button class="pt-flag" data-flag title="بلّغ عن خطأ في هذا السؤال">⚠️ بلّغ عن خطأ</button>`;
 
 // بنك
@@ -178,7 +259,7 @@ function bankHTML() {
     ${q.done ? `<div class="pt-card done"><p>انتهى دور ${esc(comp(cur()).name)}: حفظ <b>${q.banked}</b> ${q.banked === 1 ? 'نقطة' : 'نقاط'}</p></div>`
       : !q.running ? `<div class="pt-card"><p class="big">دور <b style="color:${comp(cur()).color}">${esc(comp(cur()).name)}</b></p><p class="muted">دقيقتين، وأسئلة ورا بعض. قل «بنك» قبل السؤال عشان تحفظ السلسلة (الحين تسوى ${q.chain ? BANK_CHAIN[q.chain - 1] : 0}).</p></div>`
       : `<div class="pt-card q"><small class="muted">سؤال ${q.i + 1} · الإجابة الصحيحة الجاية تسوى ${nextVal}</small><p class="big" data-fit="14">${esc(item.q)}</p>
-        <div class="ans ${q.shown ? 'on' : ''}">${q.shown ? `الجواب: <b>${esc(item.a)}</b>` : 'الجواب مخفي'}</div>${flagBtn()}</div>`}`;
+        ${ansLine(q.shown, item.a)}${flagBtn()}</div>`}`;
 }
 // ريسك
 function riskHTML() {
@@ -186,7 +267,7 @@ function riskHTML() {
   if (q.sel) {
     const t = q.board[q.sel[0]].tiles[q.sel[1]];
     return `<div class="pt-card q"><small class="muted">${esc(q.board[q.sel[0]].cat)} · ${t.pts} نقطة · دور ${esc(comp(cur()).name)}</small><span class="bk-time rk-time ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left ?? 45}</span><p class="big" data-fit="14">${esc(t.q)}</p>
-      <div class="ans ${q.shown ? 'on' : ''}">${q.shown ? `الجواب: <b>${esc(t.a)}</b>` : 'الجواب مخفي'}</div>${flagBtn()}</div>`;
+      ${ansLine(q.shown, t.a)}${flagBtn()}</div>`;
   }
   return `<div class="risk-board">${q.board.map((c, ci) => `<div class="rk-col"><div class="rk-cat" data-fit="9">${esc(c.cat)}</div>${c.tiles.map((t, ti) =>
     `<button class="rk-tile ${t.open ? 'open' : ''}" data-tile="${ci},${ti}" ${t.open ? 'disabled' : ''} style="${t.by != null ? `--c:${comp(t.by).color}` : ''}">${t.open ? (t.by != null ? '✓' : '✗') : t.pts}</button>`).join('')}</div>`).join('')}</div>
@@ -196,8 +277,8 @@ function riskHTML() {
 function kaweerHTML() {
   const q = st.q, pts = 6 - q.step;
   return `<div class="pt-card clues"><small class="muted">${q.solved != null || q.shown ? '' : `الدليل ${q.step} من 5 · الإجابة الحين تسوى ${pts} · <span class="bk-time tt ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}</small>
-    <ol>${q.clues.map((c, k) => `<li class="${k < q.step || q.shown ? 'on' : ''}">${k < q.step || q.shown ? esc(c) : '…'}</li>`).join('')}</ol>
-    ${q.shown ? `<div class="ans on">اللاعب: <b>${esc(q.a)}</b>${q.solved != null ? ` — عرفه ${esc(comp(q.solved).name)} (+${q.won})` : ''}</div>` : ''}${flagBtn()}</div>
+    <ol>${q.clues.map((c, k) => `<li class="${k < q.step || q.shown ? 'on' : ''}">${k < q.step || q.shown ? esc(c) : hostView() ? `<i class="hostonly">${esc(c)}</i>` : '…'}</li>`).join('')}</ol>
+    ${q.shown ? `<div class="ans on">اللاعب: <b>${esc(q.a)}</b>${q.solved != null ? ` — عرفه ${esc(comp(q.solved).name)} (+${q.won})` : ''}</div>` : hostView() ? `<div class="ans host">🤫 للمقدم: <b>${esc(q.a)}</b></div>` : ''}${flagBtn()}</div>
     ${q.out.length && !q.shown ? `<p class="pt-hint">ممنوع يجاوب على هالدليل: ${q.out.map(i => esc(comp(i).name)).join('، ')}</p>` : ''}`;
 }
 // التشكيلة
@@ -229,16 +310,17 @@ function tashHTML() {
   return `<div class="pt-card lineup">${matchHead(q)}${pitch(q.xi, (p, k) => {
     const h = q.hide.includes(k), r = q.res[k];
     const vis = !h || r || q.shown;
-    return `<div class="pl ${h ? 'hid' : ''} ${r ? 'r-' + r : ''}" ${h && !r ? `data-hid="${k}"` : ''}>${face(p, k, vis) || `<span class="shirt">${h ? (r || q.shown ? '' : '؟') : ''}</span>`}<span class="nm">${h && !r && !q.shown ? '؟؟' : esc(p.name)}</span></div>`;
+    return `<div class="pl ${h ? 'hid' : ''} ${r ? 'r-' + r : ''}" ${h && !r ? `data-hid="${k}"` : ''}>${face(p, k, vis) || `<span class="shirt">${h ? (r || q.shown ? '' : '؟') : ''}</span>`}<span class="nm">${h && !r && !q.shown ? (hostView() ? `<i>${esc(p.name)}</i>` : '؟؟') : esc(p.name)}</span></div>`;
   })}${flagBtn()}</div><p class="pt-hint">دور <b style="color:${comp(cur()).color}">${esc(comp(cur()).name)}</b>: مين الناقصين؟ ${q.shown ? '' : '(المقدم يضغط على اللاعب: صح أو خطأ)'}</p>`;
 }
 // مين في التشكيلة
 function meenHTML() {
   const q = st.q;
-  return `<div class="pt-card lineup">${matchHead(q)}${q.reveal ? '' : `<span class="bk-time tt sm ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}${pitch(q.xi, (p, k) => {
+  const ph = (q.photos || [])[q.pi || 0];
+  return `<div class="pt-card lineup meen-wrap">${matchHead(q)}<div class="meen-grid ${ph ? '' : 'nophoto'}">${ph ? `<figure class="team-photo"><img src="${esc(ph.url)}" alt="صورة الفريق" referrerpolicy="no-referrer"><figcaption>${(q.photos.length > 1) ? `<button class="btn sm ghost" data-pi>🖼 صورة ثانية (${(q.pi || 0) + 1}/${q.photos.length})</button>` : ''}<a href="${esc(ph.page)}" target="_blank" rel="noopener">المصدر: ويكيميديا كومنز</a></figcaption></figure>` : ''}<div class="meen-pitch">${q.reveal ? '' : `<span class="bk-time tt sm ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}${pitch(q.xi, (p, k) => {
     const f = q.found[k];
-    return `<div class="pl ${f != null ? 'got' : 'hid'}" style="${f != null ? `--c:${comp(f).color}` : ''}" data-mk="${k}">${face(p, k, f != null || q.reveal) || '<span class="shirt"></span>'}<span class="nm">${f != null || q.reveal ? esc(p.name) : (q.peek ? `<i>${esc(p.name)}</i>` : '؟')}</span></div>`;
-  })}${flagBtn()}</div>
+    return `<div class="pl ${f != null ? 'got' : 'hid'}" style="${f != null ? `--c:${comp(f).color}` : ''}" data-mk="${k}">${face(p, k, f != null || q.reveal) || '<span class="shirt"></span>'}<span class="nm">${f != null || q.reveal ? esc(p.name) : ((hostView() || (q.peek && mode === 'local')) ? `<i>${esc(p.name)}</i>` : '؟')}</span></div>`;
+  })}</div></div>${flagBtn()}</div>
   <p class="pt-hint">${st.comps.map((c, i) => `<span style="color:${c.color}">${esc(c.name)}: ${q.count[i]} ✓${q.wrong[i] ? ' ❌ طلع' : ''}</span>`).join(' · ')}</p>`;
 }
 // اهبد صح
@@ -246,7 +328,7 @@ function ehbedHTML() {
   const q = st.q, me = cur();
   if (!q.opts) return `<div class="pt-card q"><small class="muted">سؤال لـ ${esc(comp(me).name)}</small><p class="big" data-fit="14">${esc(q.q)}</p>
     <div class="eh-fakes"><p class="muted">الباقين يكتبون إجابتين خطأ تشبه الصح (بدون ما يشوفها ${esc(comp(me).name)}):</p>
-    <input id="f0" placeholder="إجابة خطأ ١" value="${esc(q.fakes[0])}"><input id="f1" placeholder="إجابة خطأ ٢" value="${esc(q.fakes[1])}"></div>${flagBtn()}</div>`;
+    ${mode === 'display' ? `<p class="big">✍️ ${esc(q.fakes.filter(Boolean).length)} من 2</p>` : `<input id="f0" placeholder="إجابة خطأ ١" value="${esc(q.fakes[0])}"><input id="f1" placeholder="إجابة خطأ ٢" value="${esc(q.fakes[1])}">`}</div>${hostView() ? `<div class="ans host">🤫 للمقدم: <b>${esc(q.a)}</b></div>` : ''}${flagBtn()}</div>`;
   return `<div class="pt-card q"><small class="muted">${esc(comp(me).name)} يختار</small><p class="big" data-fit="14">${esc(q.q)}</p>
     <div class="eh-opts">${q.opts.map((o, k) => `<button class="btn big ${q.picked != null ? (o.real ? 'ok' : k === q.picked ? 'bad' : '') : ''}" data-opt="${k}" ${q.picked != null ? 'disabled' : ''}>${esc(o.t)}</button>`).join('')}</div>
     ${q.picked != null ? `<div class="ans on">الإجابة الصحيحة: <b>${esc(q.a)}</b>${q.note ? `<small> — ${esc(q.note)}</small>` : ''}</div>` : ''}${flagBtn()}</div>`;
@@ -256,7 +338,7 @@ function drawEnd() {
   const rk = st.comps.map((c, i) => ({ ...c, i })).sort((a, b) => b.score - a.score);
   view.innerHTML = `<div class="party end"><h2>🏆 النتيجة — ${esc(GAMES[st.game].name)}</h2><div class="pt-podium">${rk.map((c, k) => `<div class="pp" style="--c:${c.color}"><span class="rk">${k + 1}</span><img src="${esc(avSrc(c.avatar, c.color) || SIL(c.color))}" alt=""><b>${esc(c.name)}</b><span class="s">${c.score}</span></div>`).join('')}</div>
     <div class="row" style="justify-content:center"><a class="btn" href="#party">ألعاب ثانية</a><button class="btn primary" id="again">العب مرة ثانية</button></div></div>`;
-  view.querySelector('#again').onclick = () => startGame(st.game);
+  view.querySelector('#again').onclick = () => run('again');
   stopMusic();
 }
 
@@ -285,21 +367,24 @@ function drawDock() {
     if (!q.opts) b = `<button class="btn primary" data-a="opts">عرض الخيارات الثلاثة</button>`;
     else if (q.picked != null) b = `<button class="btn primary" data-a="next">التالي</button>`;
   }
-  d.innerHTML = `<div class="in"><button class="btn sm ghost" data-a="menu" aria-label="لوحة التحكم">☰</button>${isStandalone() ? '' : '<button class="btn sm ghost" data-a="fs" aria-label="ملء الشاشة">⛶</button>'}<span class="hint" data-fit="9">${esc(hint)}</span>${b}</div>`;
-  d.querySelectorAll('[data-a]').forEach(x => x.onclick = () => act(x.dataset.a));
+  if (mode === 'display') { hint = link?.joined ? '📱 المقدم يتحكم من جواله' : '📺 شاشة عرض — صوّر الباركود بجوال المقدم'; b = `<button class="btn sm" data-a="qr">📱 الباركود</button>`; }
+  if (mode === 'remote') b = b.replace('👁 الجواب', '📺 اعرض الجواب').replace('🙈 إخفاء', '🙈 إخفاء من الشاشة').replace('👁 للمقدم', '');
+  d.innerHTML = `<div class="in"><button class="btn sm ghost" data-a="menu" aria-label="لوحة التحكم">☰</button>${isStandalone() || mode === 'remote' ? '' : '<button class="btn sm ghost" data-a="fs" aria-label="ملء الشاشة">⛶</button>'}<span class="hint" data-fit="9">${esc(hint)}</span>${b}</div>`;
+  d.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { const a = x.dataset.a; if (a === 'menu') return menu(); if (a === 'fs') return toggleFull(); if (a === 'qr') return openDisplay(); run('act', a); });
   d.querySelectorAll('[data-who]').forEach(x => x.onclick = () => kaweerWho(+x.dataset.who));
   fitText(d);
 }
 
 function wire() {
   view.querySelectorAll('[data-flag]').forEach(b => b.onclick = flagQuestion);
-  view.querySelectorAll('[data-ph]').forEach(b => b.onclick = e => { e.stopPropagation(); fetchPhoto(+b.dataset.ph); });
-  view.querySelectorAll('[data-crest]').forEach(b => b.onclick = () => fetchCrest(+b.dataset.crest));
-  view.querySelectorAll('[data-tile]').forEach(b => b.onclick = () => { st.q.sel = b.dataset.tile.split(',').map(Number); st.q.shown = false; st.q.left = 45; startQTimer(); save(); draw(); });
+  view.querySelectorAll('[data-ph]').forEach(b => b.onclick = e => { e.stopPropagation(); run('photo', +b.dataset.ph); });
+  view.querySelectorAll('[data-crest]').forEach(b => b.onclick = () => run('crest', +b.dataset.crest));
+  view.querySelectorAll('[data-tile]').forEach(b => b.onclick = () => run('tile', ...b.dataset.tile.split(',').map(Number)));
   view.querySelectorAll('[data-hid]').forEach(b => b.onclick = () => tashMark(+b.dataset.hid));
-  view.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => meenMark(+b.dataset.mk));
-  view.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => ehbedPick(+b.dataset.opt));
-  ['f0', 'f1'].forEach((id, k) => { const el = view.querySelector('#' + id); if (el) el.oninput = () => { st.q.fakes[k] = el.value; save(); }; });
+  view.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => run('meen', +b.dataset.mk));
+  view.querySelector('[data-pi]') && (view.querySelector('[data-pi]').onclick = () => run('pi'));
+  view.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => run('pick', +b.dataset.opt));
+  ['f0', 'f1'].forEach((id, k) => { const el = view.querySelector('#' + id); if (el) el.onchange = el.oninput = () => { st.q.fakes[k] = el.value; if (mode === 'remote') run('fake', k, el.value); else save(); }; });
 }
 
 async function act(a) {
@@ -308,6 +393,8 @@ async function act(a) {
   if (a === 'fs') return toggleFull();
   if (a === 'next') return nextTurn();
   if (a === 'peek') { if (g === 'meen') q.peek = !q.peek; else q.shown = !q.shown; save(); return draw(); }
+  if (a === 'skip') { stopTimer(); return newTurn(); }
+  if (a === 'end') return finish();
   if (g === 'bank') {
     if (a === 'go') { q.running = true; startBankTimer(); }
     if (a === 'yes') { q.chain = Math.min(q.chain + 1, BANK_CHAIN.length); sfx('yes'); q.i++; q.shown = false; if (q.i >= q.qs.length) return bankEnd(); }
@@ -346,7 +433,7 @@ function startBankTimer() {
   stopTimer();
   timer = setInterval(() => {
     const q = st.q; if (!q || st.game !== 'bank' || !q.running) return stopTimer();
-    q.left--; if (q.left <= 0) { q.left = 0; sfx('no'); return bankEnd(); }
+    q.left--; tick(q.left); if (q.left <= 0) { q.left = 0; sfx('no'); return bankEnd(); }
     const t = view.querySelector('.bk-time'); if (t) { t.textContent = `⏱ ${Math.floor(q.left / 60)}:${String(q.left % 60).padStart(2, '0')}`; t.classList.toggle('low', q.left <= 15); }
     if (q.left % 10 === 0) save();
   }, 1000);
@@ -358,7 +445,7 @@ function startTurnTimer() {
   turnTimer = setInterval(() => {
     const q = st.q, g = st.game;
     if (!q || !view || !(g === 'meen' && !q.reveal || g === 'kaweer' && !q.shown) || document.querySelector('.modal')) { if (!q || (g !== 'meen' && g !== 'kaweer')) { clearInterval(turnTimer); turnTimer = null; } return; }
-    q.left = Math.max(0, (q.left ?? TURN_SECONDS) - 1);
+    q.left = Math.max(0, (q.left ?? TURN_SECONDS) - 1); tick(q.left);
     const t = view.querySelector('.tt'); if (t) { t.textContent = `⏱ ${q.left}`; t.classList.toggle('low', q.left <= 10); }
     if (q.left === 0) {
       if (g === 'meen') meenOut();
@@ -370,7 +457,7 @@ function startQTimer() {
   stopTimer();
   timer = setInterval(() => {
     const q = st.q; if (!q || st.game !== 'risk' || !q.sel) return stopTimer();
-    q.left = Math.max(0, (q.left || 0) - 1);
+    q.left = Math.max(0, (q.left || 0) - 1); tick(q.left);
     const t = view.querySelector('.rk-time'); if (t) { t.textContent = `⏱ ${q.left}`; t.classList.toggle('low', q.left <= 10); }
     if (q.left === 0) { stopTimer(); sfx('no'); toast('خلص الوقت ⏱', 'bad'); }
   }, 1000);
@@ -393,19 +480,20 @@ async function finish() { st.over = true; stopTimer(); await save(); sfx('win');
 
 // من اللاعب؟
 function kaweerWho(i) {
-  const q = st.q;
-  confirmBox(`${comp(i).name} قال الجواب صح؟`, { ok: '✓ صح', cancel: '✗ غلط' }).then(ok => {
+  confirmBox(`${comp(i).name} قال الجواب صح؟`, { ok: '✓ صح', cancel: '✗ غلط' }).then(ok => run('kaweer', i, ok));
+}
+function kaweerSet(i, ok) {
+  const q = st.q; if (q.shown || q.out.includes(i)) return; {
     if (ok) { q.won = 6 - q.step; comp(i).score += q.won; q.solved = i; q.shown = true; sfx('yes'); }
     else { q.out.push(i); sfx('no'); if (q.out.length >= st.comps.length && q.step < 5) { q.step++; q.out = []; } else if (q.out.length >= st.comps.length) q.shown = true; }
     save(); draw();
-  });
+  }
 }
 // التشكيلة
 function tashMark(k) {
-  confirmBox(`${comp(cur()).name} جاب «${st.q.xi[k].name}»؟`, { ok: '✓ صح', cancel: '✗ غلط' }).then(ok => {
-    st.q.res[k] = ok ? 'ok' : 'bad'; comp(cur()).score += ok ? 1 : -1; sfx(ok ? 'yes' : 'no'); save(); draw();
-  });
+  confirmBox(`${comp(cur()).name} جاب «${st.q.xi[k].name}»؟`, { ok: '✓ صح', cancel: '✗ غلط' }).then(ok => run('tash', k, ok));
 }
+function tashSet(k, ok) { if (st.q.res[k]) return; st.q.res[k] = ok ? 'ok' : 'bad'; comp(cur()).score += ok ? 1 : -1; sfx(ok ? 'yes' : 'no'); save(); draw(); }
 // مين في التشكيلة
 function meenMark(k) {
   const q = st.q; if (q.reveal || q.found[k] != null) return;
@@ -440,15 +528,14 @@ async function flagQuestion() {
     <label class="row" style="gap:6px;margin-top:6px"><input type="checkbox" id="fl-hide" checked> لا تطلع هالسؤال مرة ثانية</label>`,
     footer: `<button class="btn primary" id="fl-ok">حفظ البلاغ</button>` });
   m.el.querySelector('#fl-ok').onclick = async () => {
-    const list = (await db.getMeta('qflags')) || [];
-    list.push({ id: it.id, game: st.game, q: it.q || it.title || (it.clues || [])[0] || '', a: it.a || '', note: m.el.querySelector('#fl-note').value.trim(), hide: m.el.querySelector('#fl-hide').checked, at: new Date().toISOString() });
-    await db.setMeta('qflags', list); m.close(); toast('انحفظ البلاغ — تلقاه في الإعدادات ← قاعدة البيانات');
+    run('flag', { ...(st.game === 'meen' && st.q.photos ? { photo: st.q.photos[st.q.pi || 0]?.file } : {}), id: it.id, game: st.game, q: it.q || it.title || (it.clues || [])[0] || '', a: it.a || '', note: m.el.querySelector('#fl-note').value.trim(), hide: m.el.querySelector('#fl-hide').checked, at: new Date().toISOString() });
+    m.close(); toast('انحفظ البلاغ — تلقاه في الإعدادات ← قاعدة البيانات');
   };
 }
 
 function menu() {
   const m = modal({ title: 'لوحة التحكم', body: `<div class="ctl-grid">
-    <button class="btn" data-m="fs">⛶ ملء الشاشة</button>
+    ${mode === 'remote' ? '' : `<button class="btn" data-m="fs">⛶ ملء الشاشة</button><button class="btn" data-m="disp">${mode === 'display' ? '📱 إيقاف شاشة العرض' : '📺 شاشة عرض (تحكّم من الجوال)'}</button>`}
     <button class="btn" data-m="music">${musicOn() ? '🔇 اقفل الموسيقى' : '🎵 شغّل الموسيقى'}</button>
     <button class="btn" data-m="skip">⏭ سؤال ثاني</button>
     <button class="btn" data-m="flag">⚠️ بلّغ عن خطأ</button>${st.q?.xi ? '<button class="btn" data-m="pics">📷 جيب الصور الناقصة</button>' : ''}</div>
@@ -458,15 +545,33 @@ function menu() {
     const b = e.target.closest('[data-m]'); if (!b) return; m.close();
     const a = b.dataset.m;
     if (a === 'fs') toggleFull();
-    if (a === 'pics') fetchAllPhotos();
-    if (a === 'music') { setMusicOn(!musicOn()); draw(); }
-    if (a === 'skip') { stopTimer(); await newTurn(); }
+    if (a === 'disp') { if (mode === 'display') closeDisplay(); else openDisplay(); }
+    if (a === 'pics') run('pics');
+    if (a === 'music') { if (mode === 'remote') run('music'); else { setMusicOn(!musicOn()); draw(); } }
+    if (a === 'skip') run('act', 'skip');
     if (a === 'flag') flagQuestion();
-    if (a === 'end') { if (await confirmBox('إنهاء اللعبة وعرض النتيجة؟')) finish(); }
+    if (a === 'end') { if (await confirmBox('إنهاء اللعبة وعرض النتيجة؟')) run('act', 'end'); }
     if (a === 'score') editScores();
   };
 }
 function editScores() {
   const m = modal({ title: 'تعديل النقاط', body: st.comps.map((c, i) => `<label class="row" style="gap:8px;margin:6px 0"><b style="flex:1;color:${c.color}">${esc(c.name)}</b><input type="number" data-s="${i}" value="${c.score}" style="width:90px"></label>`).join(''), footer: '<button class="btn primary" id="sc-ok">حفظ</button>' });
-  m.el.querySelector('#sc-ok').onclick = () => { m.el.querySelectorAll('[data-s]').forEach(x => { st.comps[+x.dataset.s].score = +x.value || 0; }); m.close(); save(); draw(); };
+  m.el.querySelector('#sc-ok').onclick = () => { const v = [...m.el.querySelectorAll('[data-s]')].map(x => +x.value || 0); m.close(); run('scores', v); };
 }
+
+// the actions the host can take (run() sends them from the phone to the display)
+const H = {
+  act: a => act(a),
+  again: () => startGame(st.game),
+  pi: () => { st.q.pi = ((st.q.pi || 0) + 1) % (st.q.photos?.length || 1); save(); draw(); },
+  tile: (ci, ti) => { if (!st.q.board?.[ci]?.tiles[ti] || st.q.board[ci].tiles[ti].open) return; st.q.sel = [ci, ti]; st.q.shown = false; st.q.left = 45; startQTimer(); save(); draw(); },
+  tash: (k, ok) => tashSet(k, ok),
+  kaweer: (i, ok) => kaweerSet(i, ok),
+  meen: k => meenMark(k),
+  pick: k => { if (st.q.picked == null && st.q.opts) ehbedPick(k); },
+  fake: (k, v) => { st.q.fakes[k] = v; save(); if (mode === 'display') draw(); },
+  photo: k => fetchPhoto(k), crest: i => fetchCrest(i), pics: () => fetchAllPhotos(),
+  music: () => { setMusicOn(!musicOn()); draw(); },
+  scores: v => { v.forEach((x, i) => { if (st.comps[i]) st.comps[i].score = x; }); save(); draw(); },
+  flag: async f => { const list = (await db.getMeta('qflags')) || []; list.push(f); await db.setMeta('qflags', list); },
+};

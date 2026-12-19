@@ -1,14 +1,14 @@
 // Phones join the game: the game screen opens a "room" (code + QR) and each competitor
 // answers from his own phone. Direct phone↔screen connection (WebRTC via PeerJS, free public
 // signalling server) — no accounts, no keys, nothing stored online.
-import { esc, toast } from './util.js?v=202612190947';
-import { modal } from './ui-common.js?v=202612190947';
+import { esc, toast } from './util.js?v=202612191001';
+import { modal } from './ui-common.js?v=202612191001';
 
 // Messages go through a free public relay — no accounts or keys. First choice: an MQTT broker over
 // secure websockets; if none answers (some networks block their ports) the ntfy.sh relay on the
 // normal HTTPS port. Host and phones use the same one (it is written in the join link).
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
-const T = code => `la3eb-v1-${code}`;
+export const T = code => `la3eb-v1-${code}`;
 let libs = null;
 function loadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(s); });
@@ -52,7 +52,8 @@ function ntfyRelay() {
     onReconnect: () => {},
     end: () => streams.forEach(es => { try { es.close(); } catch {} }) };
 }
-async function relay(kind) {
+export async function relay(kind) {
+  if (window.__la3ebRelay) return window.__la3ebRelay();   // test hook (local tests only)
   if (kind === 'n') return ntfyRelay();
   if (kind === 'm') return mqttRelay();
   try { return await mqttRelay(); } catch { return ntfyRelay(); }
