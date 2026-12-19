@@ -1,22 +1,22 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612191001';
-import * as db from './db.js?v=202612191001';
-import * as G from './game.js?v=202612191001';
-import * as repo from './repo.js?v=202612191001';
-import * as wd from './wikidata.js?v=202612191001';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191001';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191001';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191001';
-import * as room from './room.js?v=202612191001';
+import { esc, toast, shuffle } from './util.js?v=202612191006';
+import * as db from './db.js?v=202612191006';
+import * as G from './game.js?v=202612191006';
+import * as repo from './repo.js?v=202612191006';
+import * as wd from './wikidata.js?v=202612191006';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191006';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191006';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191006';
+import * as room from './room.js?v=202612191006';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
   risk: { name: 'ريسك', icon: '⚠️', desc: 'لوحة ٤ فئات × ٤ أسئلة (٥ / ١٠ / ٢٠ / ٤٠). كل متسابق يختار سؤاله.', file: 'risk' },
   kaweer: { name: 'من اللاعب؟', icon: '🕵️', desc: '٥ أدلة تنكشف واحد واحد، ٣٠ ثانية لكل دليل. اللي يغلط يسكت لين الدليل الجاي، واللي يعرف بدري ياخذ نقاط أكثر.', file: 'kaweer' },
   tashkela: { name: 'التشكيلة', icon: '📋', desc: 'تشكيلة مباراة مشهورة ناقص منها لاعبين. صح +١ وخطأ −١.', file: 'lineups' },
-  meen: { name: 'مين في الصورة', icon: '👥', desc: 'صورة الفريق الجماعية قبل المباراة. كل واحد بدوره يسمّي لاعب من الصورة خلال ٣٠ ثانية، والمقدم يكشفه في التشكيلة لو صح — اللي يغلط أو يخلص وقته يطلع. كل لاعب صح = نقطة.', file: 'lineups' },
+  meen: { name: 'مين في الصورة', icon: '👥', desc: 'صورة الفريق الجماعية قبل المباراة. كل واحد بدوره يسمّي لاعب من الصورة خلال ٣٠ ثانية، والمقدم يكشفه في التشكيلة لو صح. كل واحد عنده ٣ أخطاء (والوقت لو خلص يُحسب خطأ). كل لاعب صح = نقطة.', file: 'lineups' },
   ehbed: { name: 'اهبد صح', icon: '🎭', desc: 'سؤال رقمي. الباقين يكتبون إجابتين خطأ للتمويه، وصاحب الدور يختار من الثلاث.', file: 'ehbed' },
 };
 const BANK_CHAIN = [1, 2, 4, 6, 8, 10];
@@ -321,7 +321,7 @@ function meenHTML() {
     const f = q.found[k];
     return `<div class="pl ${f != null ? 'got' : 'hid'}" style="${f != null ? `--c:${comp(f).color}` : ''}" data-mk="${k}">${face(p, k, f != null || q.reveal) || '<span class="shirt"></span>'}<span class="nm">${f != null || q.reveal ? esc(p.name) : ((hostView() || (q.peek && mode === 'local')) ? `<i>${esc(p.name)}</i>` : '؟')}</span></div>`;
   })}</div></div>${flagBtn()}</div>
-  <p class="pt-hint">${st.comps.map((c, i) => `<span style="color:${c.color}">${esc(c.name)}: ${q.count[i]} ✓${q.wrong[i] ? ' ❌ طلع' : ''}</span>`).join(' · ')}</p>`;
+  <p class="pt-hint">${st.comps.map((c, i) => `<span style="color:${c.color}">${esc(c.name)}: ${q.count[i]} ✓ ${q.wrong[i] >= 3 ? '❌ طلع' : '❤️'.repeat(3 - q.wrong[i])}</span>`).join(' · ')}</p>`;
 }
 // اهبد صح
 function ehbedHTML() {
@@ -501,8 +501,9 @@ function meenMark(k) {
   if (Object.keys(q.found).length >= 11) { q.reveal = true; settleMeen(); }
   save(); draw();
 }
-function skipOut() { const q = st.q; let n = 0; while (q.wrong[cur()] >= 1 && n++ < 3) st.turn++; if (q.wrong.every(w => w >= 1)) { q.reveal = true; settleMeen(); } }
-function meenOut() { const q = st.q; q.wrong[cur()] = 1; sfx('no'); toast(`${comp(cur()).name} طلع ❌`, 'bad'); st.turn++; skipOut(); q.left = TURN_SECONDS; save(); draw(); }
+const MEEN_LIVES = 3;
+function skipOut() { const q = st.q; let n = 0; while (q.wrong[cur()] >= MEEN_LIVES && n++ < 3) st.turn++; if (q.wrong.every(w => w >= MEEN_LIVES)) { q.reveal = true; settleMeen(); } }
+function meenOut() { const q = st.q; q.wrong[cur()]++; sfx('no'); toast(q.wrong[cur()] >= MEEN_LIVES ? `${comp(cur()).name} طلع ❌ (٣ أخطاء)` : `${comp(cur()).name} غلط ❌ (${q.wrong[cur()]} من ٣)`, 'bad'); st.turn++; skipOut(); q.left = TURN_SECONDS; save(); draw(); }
 function settleMeen() {
   const q = st.q; if (q.settled) return; q.settled = true;
   if (Math.max(...q.count) > 0) sfx('treble');

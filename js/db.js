@@ -4,7 +4,7 @@
 //    and other devices load the same data. The public "anon" key is safe in the browser;
 //    writing needs the host to sign in (database rules allow writes for signed-in users only).
 
-import { uid } from './util.js?v=202612191001';
+import { uid } from './util.js?v=202612191006';
 
 const DB_NAME = 'trio-football';
 const STORES = ['players', 'clubs', 'games', 'searches', 'edits', 'meta'];
