@@ -1,18 +1,18 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate } from './util.js?v=202612191102';
-import * as db from './db.js?v=202612191102';
-import * as G from './game.js?v=202612191102';
-import * as wd from './wikidata.js?v=202612191102';
-import * as repo from './repo.js?v=202612191102';
-import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612191102';
-import { mountSolo, unmountSolo } from './solo.js?v=202612191102';
-import { mountJoin, unmountJoin } from './join.js?v=202612191102';
-import { mountParty, unmountParty } from './party.js?v=202612191102';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612191102';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612191102';
+import { esc, toast, fmtDate } from './util.js?v=202612191725';
+import * as db from './db.js?v=202612191725';
+import * as G from './game.js?v=202612191725';
+import * as wd from './wikidata.js?v=202612191725';
+import * as repo from './repo.js?v=202612191725';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612191725';
+import { mountSolo, unmountSolo } from './solo.js?v=202612191725';
+import { mountJoin, unmountJoin } from './join.js?v=202612191725';
+import { mountParty, unmountParty } from './party.js?v=202612191725';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612191725';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612191725';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612191102';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612191725';
 
 let game = null;
 const ctx = {
@@ -53,6 +53,9 @@ async function loadSetup() {
   setup.scoring = { ...G.DEFAULT_SCORING, ...(setup.scoring || {}) };
   let changed = false;
   setup.avatars = setup.avatars || ['', '', ''];
+  setup.count = Math.min(G.MAX_COMPS, Math.max(G.MIN_COMPS, setup.count || 3));
+  while (setup.names.length < G.MAX_COMPS) setup.names.push('');
+  while (setup.avatars.length < G.MAX_COMPS) setup.avatars.push('');
   if (!setup.animalAvatars) { setup.avatars = setup.avatars.map(a => a?.startsWith('gen:') ? '' : a); setup.animalAvatars = true; changed = true; }
   setup.avatars.forEach((a, i) => { if (!a) { setup.avatars[i] = 'gen:' + freshSeed(setup.avatars); changed = true; } });
   if (changed) await db.setMeta('setup', setup);
@@ -66,8 +69,9 @@ async function mountHome() {
   const save = () => db.setMeta('setup', setup);
   view.innerHTML = `<div class="home">
   ${playing ? `<div class="panel resume"><div><b>لديك لعبة جارية</b><div class="muted small">${esc(game.competitors.map(c => c.name).join(' · '))} — الجولة ${game.round} من ${game.totalRounds}</div></div><a class="btn primary sm" href="#game">استئناف اللعبة</a></div>` : ''}
-  <div class="home-head"><h2>مين لعب في <em>الثلاثة</em>؟</h2><p>كل متسابق يختار نادياً، ثم يذكر كل واحد لاعباً لعب للأندية الثلاثة.</p></div>
-  <div class="comps">${G.COLORS.map((c, i) => `
+  <div class="home-head"><h2>مين لعب في <em>الثلاثة</em>؟</h2><p>تُختار ثلاثة أندية، ثم يذكر كل متسابق لاعباً لعب للأندية الثلاثة.</p></div>
+  <div class="count-row"><span>عدد المتسابقين أو الفرق</span><button class="btn sm" id="cnt-minus" ${setup.count <= G.MIN_COMPS ? 'disabled' : ''} aria-label="أقل">−</button><b id="cnt">${setup.count}</b><button class="btn sm" id="cnt-plus" ${setup.count >= G.MAX_COMPS ? 'disabled' : ''} aria-label="أكثر">+</button></div>
+  <div class="comps n${setup.count}" style="--cols:${G.colsFor(setup.count)}">${G.COLORS.slice(0, setup.count).map((c, i) => `
     <div class="comp-card" style="--c:${c.hex}">
       <span class="tag" data-fit="9">المتسابق ${i + 1}</span>
       <div class="av"><img id="av${i}" src="${esc(avatarSrc(setup.avatars[i], c.hex) || SIL(c.hex))}" alt=""></div>
@@ -92,12 +96,14 @@ async function mountHome() {
     view.querySelector('#av' + i).src = avatarSrc(setup.avatars[i], G.COLORS[i].hex);
   });
   const maxIn = () => Math.min(17, Math.max(14, innerHeight * .022));
-  [0, 1, 2].forEach(i => { const inp = view.querySelector('#nm' + i); fitInput(inp, maxIn()); inp.oninput = e => { setup.names[i] = e.target.value; fitInput(inp, maxIn()); save(); }; });
+  view.querySelector('#cnt-minus').onclick = async () => { setup.count = Math.max(G.MIN_COMPS, setup.count - 1); await save(); mountHome(); };
+  view.querySelector('#cnt-plus').onclick = async () => { setup.count = Math.min(G.MAX_COMPS, setup.count + 1); await save(); mountHome(); };
+  Array.from({ length: setup.count }, (_, i) => i).forEach(i => { const inp = view.querySelector('#nm' + i); fitInput(inp, maxIn()); inp.oninput = e => { setup.names[i] = e.target.value; fitInput(inp, maxIn()); save(); }; });
   view.querySelector('#start').onclick = async () => {
     if (playing && !(await confirmBox('توجد لعبة جارية. بدء لعبة جديدة؟ (اللعبة الحالية تبقى في السجل)'))) return;
-    const names = setup.names.map((n, i) => n.trim() || `متسابق ${i + 1}`);
-    if (new Set(names).size < 3) return toast('اكتب أسماء مختلفة للمتسابقين', 'bad');
-    const g = G.newGame({ names, avatars: setup.avatars, mode: setup.mode, rounds: setup.rounds, scoring: setup.scoring, randomClubs: setup.randomClubs });
+    const names = setup.names.slice(0, setup.count).map((n, i) => n.trim() || `متسابق ${i + 1}`);
+    if (new Set(names).size < names.length) return toast('اكتب أسماء مختلفة للمتسابقين', 'bad');
+    const g = G.newGame({ names, avatars: setup.avatars.slice(0, setup.count), mode: setup.mode, rounds: setup.rounds, scoring: setup.scoring, randomClubs: setup.randomClubs });
     g.queue = (await db.getMeta('pendingQueue')) || []; await db.setMeta('pendingQueue', []);
     game = g; await ctx.save(g); location.hash = '#game'; sfx('round');
   };

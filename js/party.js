@@ -1,15 +1,15 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612191102';
-import * as db from './db.js?v=202612191102';
-import * as G from './game.js?v=202612191102';
-import * as repo from './repo.js?v=202612191102';
-import * as wd from './wikidata.js?v=202612191102';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191102';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191102';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191102';
-import * as room from './room.js?v=202612191102';
+import { esc, toast, shuffle } from './util.js?v=202612191725';
+import * as db from './db.js?v=202612191725';
+import * as G from './game.js?v=202612191725';
+import * as repo from './repo.js?v=202612191725';
+import * as wd from './wikidata.js?v=202612191725';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191725';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191725';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191725';
+import * as room from './room.js?v=202612191725';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -191,11 +191,16 @@ async function drawHub() {
     ${saved && !saved.over ? `<a class="panel resume" href="#party/resume"><div><b>لعبة جارية: ${esc(GAMES[saved.game].name)}</b><div class="muted small">${esc(saved.comps.map(c => `${c.name} ${c.score}`).join(' · '))}</div></div><span class="btn primary sm">استئناف</span></a>` : ''}
     <div class="ph-grid">${Object.entries(GAMES).map(([k, g]) => `<a class="ph-card" href="#party/${k}"><span class="ic">${g.icon}</span><b>${g.name}</b><small>${g.desc}</small></a>`).join('')}</div>
     <div class="ph-len"><span>طول الجمعة:</span>${Object.entries({ short: 'قصيرة', normal: 'الأنسب', long: 'طويلة' }).map(([k, n]) => `<button class="chip ${((saved?.len) || 'normal') === k ? 'on' : ''}" data-len="${k}">${n}</button>`).join('')}</div>
+    <div class="ph-len"><span>عدد المتسابقين أو الفرق:</span>${Array.from({ length: G.MAX_COMPS - G.MIN_COMPS + 1 }, (_, k) => k + G.MIN_COMPS).map(n => `<button class="chip" data-cnt="${n}">${n}</button>`).join('')}</div>
     <div class="ph-priv" id="ph-priv"></div>
     <p class="muted small">📺 <b>شاشة عرض:</b> داخل أي لعبة اضغط ☰ ← «شاشة عرض»، وصوّر الباركود بجوال المقدم: الأسئلة تطلع على الشاشة والأجوبة عندك بالجوال، وما يطلع الجواب على الشاشة إلا لما تضغط «📺 اعرض الجواب».</p>
-    <p class="muted small">المتسابقين نفسهم اللي في الصفحة الرئيسية. أي معلومة تشوفها غلط، اضغط «⚠️ بلّغ عن خطأ» وتنحفظ في الإعدادات ← قاعدة البيانات.</p></div>`;
+    <p class="muted small">الأسماء والصور نفسها اللي في الصفحة الرئيسية. أي معلومة تشوفها غلط، اضغط «⚠️ بلّغ عن خطأ» وتنحفظ في الإعدادات ← قاعدة البيانات.</p></div>`;
   view.querySelectorAll('[data-len]').forEach(b => b.onclick = async () => { await db.setMeta('partyLen', b.dataset.len); view.querySelectorAll('[data-len]').forEach(x => x.classList.toggle('on', x === b)); });
   const len = await db.getMeta('partyLen'); if (len) view.querySelectorAll('[data-len]').forEach(x => x.classList.toggle('on', x.dataset.len === len));
+  const setup = (await db.getMeta('setup')) || { names: [], avatars: [] };
+  const markCnt = () => view.querySelectorAll('[data-cnt]').forEach(x => x.classList.toggle('on', +x.dataset.cnt === (setup.count || 3)));
+  markCnt();
+  view.querySelectorAll('[data-cnt]').forEach(b => b.onclick = async () => { setup.count = +b.dataset.cnt; await db.setMeta('setup', setup); markCnt(); });
   drawPriv();
 }
 // ---------- manage «مين في الصورة» cards: edit names/titles, add a team photo with its XI ----------
@@ -316,7 +321,7 @@ async function startGame(game) {
   const setup = (await db.getMeta('setup')) || { names: ['', '', ''], avatars: ['', '', ''] };
   const per = LENGTHS[(await db.getMeta('partyLen')) || 'normal'] || 2;
   st = { game, len: per, over: false, turn: 0, round: 1,
-    comps: G.COLORS.map((c, i) => ({ name: (setup.names[i] || '').trim() || `متسابق ${i + 1}`, color: c.hex, avatar: setup.avatars?.[i] || '', score: 0 })),
+    comps: G.COLORS.slice(0, setup.count || 3).map((c, i) => ({ name: (setup.names[i] || '').trim() || `متسابق ${i + 1}`, color: c.hex, avatar: setup.avatars?.[i] || '', score: 0 })),
     used: [], startedAt: new Date().toISOString() };
   view.innerHTML = `<div class="party-loading"><span class="spinner"></span> جاري تجهيز الأسئلة…</div>`;
   try { await loadQ(GAMES[game].file); } catch { view.innerHTML = `<div class="party-loading">الأسئلة ما تحمّلت — تأكد من الإنترنت وحاول مرة ثانية. <a class="btn" href="#party">رجوع</a></div>`; return; }
@@ -352,7 +357,7 @@ async function newTurn() {
     const cards = (await allCards()).filter(c => !flagged.has(c.id) && c.xi?.filter(Boolean).length);
     let [x] = pick(cards); if (!x) { const ids = new Set(cards.map(c => c.id)); st.used = st.used.filter(id => !ids.has(id)); [x] = shuffle(cards); }
     st.used.push(x.id);
-    st.q = { id: x.id, priv: true, title: x.title, xi: x.xi.filter(Boolean).map(n => ({ name: n })), img: x.imgUrl, found: {}, wrong: [0, 0, 0], count: [0, 0, 0], peek: false, left: TURN_SECONDS };
+    st.q = { id: x.id, priv: true, title: x.title, xi: x.xi.filter(Boolean).map(n => ({ name: n })), img: x.imgUrl, found: {}, wrong: st.comps.map(() => 0), count: st.comps.map(() => 0), peek: false, left: TURN_SECONDS };
     await resolveImg(x.imgUrl);
   } else if (g === 'meen') {
     // only matches that have a real team photo (the XI posing before kick-off)
@@ -363,7 +368,7 @@ async function newTurn() {
     if (!x) [x] = pick(list.filter(l => l.xi?.length === 11 && l.xi.filter(p => /[A-Za-z]/.test(p.name)).length <= 1));   // no team photo yet: line-up only
     st.used.push(x.id);
     x = { ...x, photos: (tp[x.id] || []).filter(ph => !badPics.has(ph.file)) };
-    st.q = { ...x, found: {}, wrong: [0, 0, 0], count: [0, 0, 0], peek: false, left: TURN_SECONDS, pi: 0 };
+    st.q = { ...x, found: {}, wrong: st.comps.map(() => 0), count: st.comps.map(() => 0), peek: false, left: TURN_SECONDS, pi: 0 };
   } else if (g === 'ehbed') {
     const [x] = pick(list); st.used.push(x.id);
     st.q = { ...x, fakes: ['', ''], opts: null, picked: null };
@@ -375,7 +380,7 @@ async function newTurn() {
 // ---------- drawing ----------
 function scoreHTML() {
   const max = Math.max(...st.comps.map(c => c.score));
-  return `<div class="pt-scores">${st.comps.map((c, i) => `<div class="pt-sc ${i === cur() && turnBased() ? 'now' : ''} ${c.score === max && max > 0 ? 'lead' : ''}" style="--c:${c.color}">
+  return `<div class="pt-scores" style="--cols:${G.colsFor(st.comps.length)}">${st.comps.map((c, i) => `<div class="pt-sc ${i === cur() && turnBased() ? 'now' : ''} ${c.score === max && max > 0 ? 'lead' : ''}" style="--c:${c.color}">
     <img src="${esc(avSrc(c.avatar, c.color) || SIL(c.color))}" alt=""><b data-fit="8" data-fit-group="ptn">${esc(c.name)}${st.game === 'meen' && st.q?.wrong ? `<small class="lives">${st.q.wrong[i] >= 3 ? 'طلع ❌' : '❤️'.repeat(3 - st.q.wrong[i])}</small>` : ''}</b><span class="s">${c.score}</span></div>`).join('')}</div>`;
 }
 const turnBased = () => ['bank', 'risk', 'tashkela', 'ehbed'].includes(st.game);
@@ -665,7 +670,7 @@ function meenMark(k) {
   save(); draw();
 }
 const MEEN_LIVES = 3;
-function skipOut() { const q = st.q; let n = 0; while (q.wrong[cur()] >= MEEN_LIVES && n++ < 3) st.turn++; if (q.wrong.every(w => w >= MEEN_LIVES)) { q.reveal = true; settleMeen(); } }
+function skipOut() { const q = st.q; let n = 0; while (q.wrong[cur()] >= MEEN_LIVES && n++ < st.comps.length) st.turn++; if (q.wrong.every(w => w >= MEEN_LIVES)) { q.reveal = true; settleMeen(); } }
 function meenOut() { const q = st.q; q.wrong[cur()]++; sfx('no'); toast(q.wrong[cur()] >= MEEN_LIVES ? `${comp(cur()).name} طلع ❌ (٣ أخطاء)` : `${comp(cur()).name} غلط ❌ (${q.wrong[cur()]} من ٣)`, 'bad'); st.turn++; skipOut(); q.left = TURN_SECONDS; save(); draw(); }
 function settleMeen() {
   const q = st.q; if (q.settled) return; q.settled = true;

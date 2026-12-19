@@ -1,13 +1,13 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle } from './util.js?v=202612191102';
-import * as G from './game.js?v=202612191102';
-import * as repo from './repo.js?v=202612191102';
-import * as db from './db.js?v=202612191102';
-import { PRESET_CLUBS } from './clubs.js?v=202612191102';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612191102';
-import * as room from './room.js?v=202612191102';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191102';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191102';
+import { esc, toast, shuffle } from './util.js?v=202612191725';
+import * as G from './game.js?v=202612191725';
+import * as repo from './repo.js?v=202612191725';
+import * as db from './db.js?v=202612191725';
+import { PRESET_CLUBS } from './clubs.js?v=202612191725';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612191725';
+import * as room from './room.js?v=202612191725';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191725';
+import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191725';
 
 let ctx, game, lastTotals = null, busy = false;
 
@@ -33,7 +33,7 @@ function avatarSrc(c) { return avSrc(c.avatar, c.color) || SIL(c.color); }
 function scoreboardHTML() {
   const t = G.totals(game);
   const max = Math.max(...t.map(x => x.score));
-  return `<div class="scoreboard">${game.competitors.map((c, i) => `
+  return `<div class="scoreboard" style="--cols:${G.colsFor(game.competitors.length)}">${game.competitors.map((c, i) => `
     <div class="sb ${t[i].score === max && max > 0 ? 'lead' : ''}" style="--c:${c.color}" data-sb="${i}">
       <div class="top"><span class="sc">${t[i].score}</span><span class="st" title="إجابات صحيحة / خاطئة"><span style="color:var(--neon)">✓${t[i].correct}</span> <span style="color:#ff8a95">✗${t[i].wrong}</span></span>${ICON.crown}</div>
       <div class="pic"><img class="ph ${c.avatar ? (c.avatar.startsWith('gen:') ? 'gen' : '') : 'sil'}" src="${esc(avatarSrc(c))}" alt=""></div>
@@ -436,7 +436,7 @@ function auctionPanel(r) {
   if (r.phase === 'bid') {
     const cur = aucCur(r);
     return `<div class="auc"><div class="auc-top"><span>المزايدة الحالية</span><b class="bidn">${r.bid || '—'}</b><span data-fit="9">${r.bidder != null ? 'لـ ' + esc(comp(r.bidder).name) : 'ما أحد زايد للحين'}</span></div>
-      <div class="auc-comps">${r.order.map(i => { const c = comp(i), out = !r.active.includes(i);
+      <div class="auc-comps" style="--cols:${G.colsFor(r.order.length)}">${r.order.map(i => { const c = comp(i), out = !r.active.includes(i);
         return `<div class="ac ${i === cur ? 'now' : ''} ${out ? 'out' : ''}" style="--c:${c.color}"><img src="${esc(avatarSrc(c))}" alt=""><b data-fit="8" data-fit-group="acn">${esc(c.name)}</b><small>${out ? '🥊 انزل لي' : i === r.bidder ? `أعلى مزايد (${r.bid})` : i === cur ? 'دوره' : 'ينتظر'}</small></div>`; }).join('')}</div>
       <div class="auc-msg">كم لاعب تقدر تذكر لعبوا مباريات رسمية للناديين؟ دور <b style="color:${comp(cur).color}">${esc(comp(cur).name)}</b>: يزايد بعدد أعلى أو يقول «انزل لي!»</div></div>`;
   }

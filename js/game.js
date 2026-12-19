@@ -1,11 +1,19 @@
 // Game rules and state (no screen code here).
-import { uid } from './util.js?v=202612191102';
+import { uid } from './util.js?v=202612191725';
 
 export const COLORS = [
   { key: 'orange', name: 'برتقالي', hex: '#ff8a1f' },
   { key: 'blue', name: 'أزرق', hex: '#2f8cff' },
   { key: 'purple', name: 'بنفسجي', hex: '#a45cff' },
+  { key: 'green', name: 'أخضر', hex: '#2fd27a' },
+  { key: 'red', name: 'أحمر', hex: '#ff4d5e' },
+  { key: 'yellow', name: 'أصفر', hex: '#ffd23f' },
+  { key: 'pink', name: 'وردي', hex: '#ff5fb8' },
+  { key: 'teal', name: 'فيروزي', hex: '#22c7d6' },
 ];
+export const MIN_COMPS = 2, MAX_COMPS = 8;
+// grid columns for a row of n competitors: one row up to 4, then two rows
+export const colsFor = n => n <= 4 ? n : Math.ceil(n / 2);
 
 export const MODES = {
   classic: { name: 'اللعبة الأصلية', short: 'الأصلية', desc: 'كل متسابق يختار نادياً، ثم كل واحد يذكر لاعباً لعب لأكبر عدد من الأندية الثلاثة.', round: 'clubs3' },
@@ -28,7 +36,7 @@ export function newGame({ names, avatars, mode = 'classic', rounds = 10, scoring
   };
 }
 
-const rot = (r, n = 3) => Array.from({ length: n }, (_, i) => (r - 1 + i) % n);
+const rot = (r, n) => Array.from({ length: n }, (_, i) => (r - 1 + i) % n);
 
 export function roundType(g, r) {
   const t = MODES[g.mode].round;
@@ -38,9 +46,9 @@ export function roundType(g, r) {
 
 export function makeRound(g, r = g.round) {
   const type = roundType(g, r);
-  const order = rot(r);
+  const order = rot(r, g.competitors.length);
   if (type === 'auction') return { n: r, type, order, clubs: [], phase: 'clubs', active: [...order], turn: 0, bid: 0, bidder: null, named: [], answers: order.map(c => ({ comp: c, result: null, revealed: false, pts: 0 })) };
-  if (type === 'clubs3') return { n: r, type, order, clubs: order.map((c, i) => ({ slot: i + 1, by: c, club: null })), answers: order.map(c => ({ comp: c, player: null, checks: [], revealed: false, points: 0 })) };
+  if (type === 'clubs3') return { n: r, type, order, clubs: [0, 1, 2].map(i => ({ slot: i + 1, by: order[i % order.length], club: null })), answers: order.map(c => ({ comp: c, player: null, checks: [], revealed: false, points: 0 })) };
   if (type === 'club') return { n: r, type, order, club: null, answers: order.map(c => ({ comp: c, player: null, result: null, revealed: false, points: 0 })) };
   return { n: r, type: 'player', legend: type === 'legend', order, player: null, answers: order.map(c => ({ comp: c, club: null, result: null, revealed: false, points: 0 })) };
 }
