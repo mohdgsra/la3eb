@@ -281,7 +281,7 @@ ok 2010 FIFA World Cup knockout stage: 15/15 matches
 ok 2014 FIFA World Cup knockout stage: 14/14 matches
 ok 2018 FIFA World Cup knockout stage: 15/15 matches
 ok 2022 FIFA World Cup knockout stage: 13/13 matches
-ok 2026 FIFA World Cup knockout stage: 0/0 matches
+ok 2026 FIFA World Cup knockout stage: 15/15 matches
 ok UEFA Euro 1996 knockout stage: 6/6 matches
 ok UEFA Euro 2000 knockout stage: 6/6 matches
 ok UEFA Euro 2004 knockout stage: 6/6 matches
@@ -296,4 +296,5 @@ ok 2019 Copa América knockout stage: 7/7 matches
 ok 2021 Copa América knockout stage: 7/7 matches
 ok 2024 Copa América knockout stage: 7/7 matches
 ok Copa América Centenario knockout stage: 7/7 matches
-966 lineups
+ok 2026 FIFA World Cup round of 32: 16/16 matches
+1028 lineups
