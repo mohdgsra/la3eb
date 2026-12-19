@@ -1,17 +1,18 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate } from './util.js?v=202612190015';
-import * as db from './db.js?v=202612190015';
-import * as G from './game.js?v=202612190015';
-import * as wd from './wikidata.js?v=202612190015';
-import * as repo from './repo.js?v=202612190015';
-import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612190015';
-import { mountSolo, unmountSolo } from './solo.js?v=202612190015';
-import { mountJoin, unmountJoin } from './join.js?v=202612190015';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612190015';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612190015';
+import { esc, toast, fmtDate } from './util.js?v=202612190824';
+import * as db from './db.js?v=202612190824';
+import * as G from './game.js?v=202612190824';
+import * as wd from './wikidata.js?v=202612190824';
+import * as repo from './repo.js?v=202612190824';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612190824';
+import { mountSolo, unmountSolo } from './solo.js?v=202612190824';
+import { mountJoin, unmountJoin } from './join.js?v=202612190824';
+import { mountParty, unmountParty } from './party.js?v=202612190824';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612190824';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612190824';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612190015';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612190824';
 
 let game = null;
 const ctx = {
@@ -27,14 +28,15 @@ const view = document.getElementById('view');
 async function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   const [page, arg] = h.split('/');
-  unmountGame(); unmountSolo(); unmountJoin(); stopConfetti(); document.getElementById('modal-root').innerHTML = '';
-  document.body.classList.toggle('fit', ['home', 'setup', 'settings', 'game', 'results', 'solo', 'join'].includes(page));
+  unmountGame(); unmountSolo(); unmountJoin(); unmountParty(); stopConfetti(); document.getElementById('modal-root').innerHTML = '';
+  document.body.classList.toggle('fit', ['home', 'setup', 'settings', 'game', 'results', 'solo', 'join', 'party'].includes(page));
   document.body.classList.remove('no-tabs');
-  document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === (page === 'player' ? 'search' : ['game', 'results', 'setup', 'solo'].includes(page) ? 'home' : page)));
+  document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === (page === 'player' ? 'search' : ['game', 'results', 'setup', 'solo', 'party'].includes(page) ? 'home' : page)));
   window.scrollTo(0, 0);
   if (page === 'game') return mountGame(view, ctx);
   if (page === 'solo') return mountSolo(view, arg);
   if (page === 'join') return mountJoin(view, arg);
+  if (page === 'party') return mountParty(view, arg);
   if (page === 'results') return mountResults(view, ctx);
   if (page === 'search') return mountSearch(view, ctx);
   if (page === 'player' && arg) return mountProfile(view, ctx, arg);
@@ -77,7 +79,7 @@ async function mountHome() {
     <a class="opt" href="#setup/rounds"><small>طول الجمعة</small><b data-fit="9">${esc(lengthName(setup.rounds))}</b></a>
     <a class="opt" href="#setup/rounds"><small>النقاط</small><b data-fit="8">${esc(scoreText(setup.scoring))}</b></a>
   </div>
-  <div class="start-row"><button class="btn primary start" id="start">ابدأ اللعبة</button><a class="btn start solo-btn" href="#solo/choose">👤 لعب فردي</a></div>
+  <div class="start-row"><button class="btn primary start" id="start">ابدأ اللعبة</button><a class="btn start solo-btn" href="#solo/choose">👤 لعب فردي</a><a class="btn start solo-btn" href="#party">🎮 ألعاب أكثر</a></div>
   <a class="join-link" href="#join">📱 عندك رمز غرفة؟ ادخل كمتسابق من جوالك</a></div>`;
   fitText(view);
 
@@ -180,10 +182,13 @@ async function mountSettings(tab) {
     const st = { off: 'غير متصل (الحفظ على هذا الجهاز فقط)', read: 'متصل للقراءة — سجّل الدخول للحفظ أونلاين', on: 'متصل ويحفظ أونلاين', error: 'خطأ في الاتصال', connecting: 'جاري الاتصال…' }[db.cloud.status];
     const siteCfg = !!window.TRIO_CONFIG?.supabase?.url;
     const bv = await db.getMeta('bundleVersion'), bc = await db.getMeta('bundleCount');
+    const flags = (await db.getMeta('qflags')) || [];
     body = `<div class="set-box"><h3>قاعدة اللاعبين الجاهزة</h3>
       <p style="margin:0">${bv ? `<b>${bc}</b> لاعب من أندية القمة في الدوريات الخمس الكبرى (حاليين ومعتزلين) + الأجانب في أندية السعودية الكبرى — تحديث ${esc(new Date(bv).toLocaleDateString('ar'))}` : 'لم تُحمَّل بعد — تتحمّل تلقائياً عند فتح الموقع مع الإنترنت'}</p>
       <p class="muted small" style="margin:2px 0 0">المسيرات من ويكي بيانات (Wikidata): يُحسب النادي فقط إذا كان للاعب مباريات رسمية مسجلة مع الفريق الأول.</p>
       <div class="row" style="margin-top:8px"><button class="btn sm" id="db-reload">تحديث القاعدة</button></div></div>
+      <div class="set-box"><h3>⚠️ بلاغات الأسئلة (${flags.length})</h3>${flags.length ? `<ul class="src-list">${flags.slice(-30).reverse().map(f => `<li><b>${esc(f.game)}</b>: ${esc(f.q)} — <i>${esc(f.a)}</i>${f.note ? ` ← ${esc(f.note)}` : ''}</li>`).join('')}</ul>
+        <div class="row"><button class="btn sm" id="fl-copy">نسخ البلاغات (أرسلها لـ Claude)</button><button class="btn sm ghost" id="fl-clear">مسح</button></div>` : '<p class="muted small" style="margin:0">ما فيه بلاغات. في «ألعاب أكثر» كل سؤال عليه زر «⚠️ بلّغ عن خطأ».</p>'}</div>
       <div class="set-box"><h3>قاعدة البيانات الأونلاين (Supabase)</h3>
       <p style="margin:0">الحالة: <b>${esc(st)}</b> ${db.cloud.queue.length ? `<span class="badge warn">${db.cloud.queue.length} بانتظار الرفع</span>` : ''}</p>
       <p class="muted small" style="margin:2px 0 0">على هذا الجهاز: ${counts.players} لاعب · ${counts.clubs} نادٍ · ${counts.games} لعبة.</p></div>
@@ -219,6 +224,8 @@ async function mountSettings(tab) {
   $('#snd-src') && ($('#snd-src').onclick = () => modal({ title: 'مصادر الأصوات', body: `<ul class="src-list">${SOUND_EVENTS.map(e => SOUND_LIB[e.key].filter(o => o.page).map(o => `<li>${esc(e.name)}: <a href="${o.page}" target="_blank" rel="noopener">${esc(o.name)}</a></li>`).join('')).join('')}</ul><p class="muted small">الأصوات للاستخدام الشخصي في اللعبة، وتبقى حقوقها لأصحابها.</p>` }));
   $('#netlog-b') && ($('#netlog-b').onclick = () => modal({ title: 'آخر أخطاء الاتصال', body: `<div class="code">${esc(wd.netLog.map(x => x.at.slice(11, 19) + ' ' + x.error + ' ' + x.url).join('\n'))}</div>` }));
   // data tab
+  $('#fl-copy') && ($('#fl-copy').onclick = async () => { const f = (await db.getMeta('qflags')) || []; const txt = f.map(x => `[${x.game} ${x.id}] ${x.q} | الجواب: ${x.a}${x.note ? ' | ملاحظة: ' + x.note : ''}`).join('\n'); try { await navigator.clipboard.writeText(txt); toast('تم النسخ'); } catch { modal({ title: 'البلاغات', body: `<textarea rows="10" style="width:100%">${esc(txt)}</textarea>` }); } });
+  $('#fl-clear') && ($('#fl-clear').onclick = async () => { if (await confirmBox('مسح كل البلاغات؟ (الأسئلة المخفية ترجع تطلع)', { danger: true })) { await db.setMeta('qflags', []); mountSettings('data'); } });
   $('#db-reload') && ($('#db-reload').onclick = async e => {
     const b = e.currentTarget; b.disabled = true; await db.setMeta('bundleData', null); await db.setMeta('bundleVersion', null); repo.resetBundle();
     const ix = await repo.loadBundledDB((d, n) => { b.textContent = `جاري التحميل ${d} / ${n}`; });

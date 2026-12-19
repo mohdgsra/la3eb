@@ -1,10 +1,10 @@
 // Search pop-ups used by the game: pick a player, pick a club.
-import { esc, debounce, year, toast } from './util.js?v=202612190015';
-import * as repo from './repo.js?v=202612190015';
-import * as db from './db.js?v=202612190015';
-import { isOnline } from './wikidata.js?v=202612190015';
-import { modal, playerImg, logoImg } from './ui-common.js?v=202612190015';
-import { LEAGUE_ORDER, PRESET_CLUBS } from './clubs.js?v=202612190015';
+import { esc, debounce, year, toast } from './util.js?v=202612190824';
+import * as repo from './repo.js?v=202612190824';
+import * as db from './db.js?v=202612190824';
+import { isOnline } from './wikidata.js?v=202612190824';
+import { modal, playerImg, logoImg } from './ui-common.js?v=202612190824';
+import { LEAGUE_ORDER, PRESET_CLUBS } from './clubs.js?v=202612190824';
 const PRESET_IDS = new Set(PRESET_CLUBS.map(c => c.id));
 
 const SEARCH_ICON = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>';

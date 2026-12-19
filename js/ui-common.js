@@ -1,5 +1,5 @@
 // Shared screen pieces: modal, images with safe fallbacks, sounds, confetti.
-import { esc, initials } from './util.js?v=202612190015';
+import { esc, initials } from './util.js?v=202612190824';
 
 export const SIL = c => 'data:image/svg+xml;utf8,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><circle cx="50" cy="36" r="20" fill="${c || '#5a7a64'}"/><path d="M12 108c2-28 18-42 38-42s36 14 38 42z" fill="${c || '#5a7a64'}"/></svg>`);
@@ -56,10 +56,10 @@ export function modal({ title, body = '', footer = '', onClose, wide } = {}) {
   return { el, body: el.querySelector('.body'), footer: el.querySelector('footer'), close };
 }
 
-export function confirmBox(msg, { ok = 'تأكيد', danger = false } = {}) {
+export function confirmBox(msg, { ok = 'تأكيد', danger = false, cancel = 'إلغاء' } = {}) {
   return new Promise(res => {
     const m = modal({ title: 'تأكيد', body: `<p style="font-size:17px">${esc(msg)}</p>`,
-      footer: `<button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(ok)}</button><button class="btn ghost" data-no>إلغاء</button>`, onClose: () => res(false) });
+      footer: `<button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(ok)}</button><button class="btn ghost" data-no>${esc(cancel)}</button>`, onClose: () => res(false) });
     m.footer.querySelector('[data-ok]').onclick = () => { res(true); m.el.remove(); };
     m.footer.querySelector('[data-no]').onclick = () => { res(false); m.el.remove(); };
   });
