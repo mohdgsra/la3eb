@@ -1,28 +1,97 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle, timed } from './util.js?v=202612191845';
-import * as G from './game.js?v=202612191845';
-import * as repo from './repo.js?v=202612191845';
-import * as db from './db.js?v=202612191845';
-import { PRESET_CLUBS } from './clubs.js?v=202612191845';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612191845';
-import * as room from './room.js?v=202612191845';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191845';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191845';
+import { esc, toast, shuffle, timed } from './util.js?v=202612191850';
+import * as G from './game.js?v=202612191850';
+import * as repo from './repo.js?v=202612191850';
+import * as db from './db.js?v=202612191850';
+import { PRESET_CLUBS } from './clubs.js?v=202612191850';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612191850';
+import * as room from './room.js?v=202612191850';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191850';
+import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191850';
 
 let ctx, game, lastTotals = null, busy = false;
 
-export function mountGame(view, c) {
-  ctx = c; game = ctx.getGame();
+// ---------- display screen: this device shows the game, the host plays it from his phone ----------
+// The phone runs the full game and sends the whole state after every change; the screen only draws it.
+let scr = null;   // { mode: 'display' | 'remote', r, code, kind, down, up, ping }
+const viewer = () => scr?.mode === 'display' && scr.joined;
+function scrPush() { if (scr?.mode === 'remote' && scr.ready) scr.r.pub(scr.up, { t: 'game', g: game }); }
+async function openScreen() {
+  try {
+    if (!scr) {
+      toast('جاري تجهيز شاشة العرض…');
+      await room.loadLibs();
+      const code = String(10000 + Math.floor(Math.random() * 90000));
+      const r = await room.relay();
+      scr = { mode: 'display', r, code, kind: r.kind, down: room.T(code) + '-gd', up: room.T(code) + '-gu' };
+      await r.sub(scr.up, async m => {
+        if (!m || scr?.mode !== 'display') return;
+        if (m.t === 'hello') { r.pub(scr.down, { t: 'game', g: game }); return; }
+        if (m.t === 'game' && m.g) {
+          if (!scr.joined) { scr.joined = true; stopTBTimer(); stopMusic(); document.body.classList.add('g-display'); document.querySelector('.modal .x')?.click(); toast('📱 جوال المقدم متصل — التحكم صار من الجوال'); }
+          game = m.g; ctx.setGame?.(game); await ctx.save(game);
+          if (game.status === 'finished') { location.hash = '#results'; return; }
+          draw();
+        }
+      });
+    }
+    const url = location.href.split('#')[0].split('?')[0] + `#game/r-${scr.code}${scr.kind === 'n' ? '-n' : ''}`;
+    modal({ title: '📺 شاشة عرض', body: `<div class="invite"><div class="qr">${room.qrSVG(url, 230)}</div><div class="code">${scr.code}</div>
+      <p class="muted small">صوّر الباركود بجوال المقدم: الجوال يصير هو اللي يتحكم باللعبة، والشاشة هذي تعرضها بس. الأسماء اللي يدخلها المقدم ما تطلع على الشاشة إلا لما يكشفها.</p></div>` });
+  } catch { toast('تعذّر فتح شاشة العرض — تأكد من الإنترنت', 'bad'); }
+}
+function closeScreen() {
+  try { scr?.r.end(); } catch {}
+  clearInterval(scr?.ping); scr = null; document.body.classList.remove('g-display', 'g-remote'); draw();
+}
+async function mountRemoteGame(view, code) {
+  document.body.classList.add('in-game', 'g-remote');
+  view.innerHTML = `<div class="party-loading"><span class="spinner"></span> جاري الاتصال بشاشة العرض ${esc(code.split('-')[0])}…</div>`;
+  try {
+    await room.loadLibs();
+    const [c, kind] = code.split('-');
+    const r = await room.relay(kind || 'm');
+    scr = { mode: 'remote', r, code: c, down: room.T(c) + '-gd', up: room.T(c) + '-gu' };
+    const base = ctx;
+    ctx = { ...base, save: async g => { await base.save(g); scrPush(); } };
+    await r.sub(scr.down, async m => {
+      if (!m || scr?.mode !== 'remote' || scr.ready || m.t !== 'game' || !m.g) return;
+      scr.ready = true; clearInterval(scr.ping);
+      game = m.g; base.setGame(game); await base.save(game);
+      if (game.status === 'finished') { location.hash = '#results'; return; }
+      toast('✓ متصل — انته تتحكم باللعبة، والشاشة تعرضها');
+      startGameView(view);
+      scrPush();
+    });
+    const hello = () => scr?.r.pub(scr.up, { t: 'hello' });
+    hello(); scr.ping = setInterval(hello, 3000);
+    setTimeout(() => { if (scr?.mode === 'remote' && !scr.ready) view.innerHTML = `<div class="party-loading">ما قدرت أوصل لشاشة العرض. تأكد إن الشاشة مفتوحة على «📺 شاشة عرض» وإن الجوال متصل بالإنترنت، وصوّر الباركود مرة ثانية. <a class="btn" href="#home">رجوع</a></div>`; }, 15000);
+  } catch { view.innerHTML = `<div class="party-loading">تعذّر الاتصال — تأكد من الإنترنت. <a class="btn" href="#home">رجوع</a></div>`; }
+}
+
+export function mountGame(view, c, arg) {
+  ctx = c;
+  if (arg && /^r-\d{5}/.test(arg)) return mountRemoteGame(view, arg.slice(2));
+  if (scr?.mode === 'remote') { const s = scr; scr = null; clearInterval(s.ping); try { s.r.end(); } catch {} document.body.classList.remove('g-remote'); }
+  game = ctx.getGame();
   if (!game) { location.hash = '#home'; return; }
   if (game.status === 'finished') { location.hash = '#results'; return; }
+  document.body.classList.add('in-game');
+  lastTotals = G.totals(game).map(t => t.score);
+  startGameView(view);
+}
+function startGameView(view) {
   document.body.classList.add('in-game');
   lastTotals = G.totals(game).map(t => t.score);
   view.innerHTML = `<div class="game" id="game"></div><div class="dock" id="dock"></div>`;
   preloadSounds();
   draw();
+  if (viewer()) return;
   if (game.tiebreak && !game.tiebreak.done) { tbRun(); tbPrefetch(); } else autoPrompt();
 }
-export function unmountGame() { document.body.classList.remove('in-game'); stopSounds(); stopMusic(); stopTBTimer(); document.querySelector('.paused')?.remove(); }
+export function unmountGame() {
+  if (scr?.mode === 'remote') { const s = scr; scr = null; clearInterval(s.ping); setTimeout(() => { try { s.r.end(); } catch {} }, 2000); document.body.classList.remove('g-remote'); }
+  document.body.classList.remove('in-game'); stopSounds(); stopMusic(); stopTBTimer(); document.querySelector('.paused')?.remove(); }
 
 const comp = i => game.competitors[i];
 const save = () => ctx.save(game);
@@ -82,14 +151,15 @@ function answersHTML(r) {
       const treble = a.revealed && yes === 3;
       const unc = a.revealed ? a.checks.map((x, k) => x.result === 'uncertain' ? k : -1).filter(k => k >= 0) : [];
       return `<div class="ans ${has ? 'has' : ''} ${a.revealed ? 'done' : ''} ${treble ? 'treble' : ''}" style="--c:${c.color}" data-ans="${i}" role="button" tabindex="0">
-        <div class="who"><div class="pimg">${playerImg(a.player?.image || avatarSrc(c), a.player?.nameAr || '')}${a.revealed ? `<span class="pts">${G.points(game, r, a)}</span>` : ''}</div>
-          <div class="meta"><small>${esc(c.name)}${treble ? ' <span class="tagT">ثلاثية!</span>' : has && !a.revealed ? ' <span class="ready">جاهز للكشف</span>' : ''}</small><b data-fit="8" data-fit-group="an">${a.skip ? 'لم يُجب' : esc(a.player ? (a.player.nameAr || a.player.nameEn) : '؟')}</b></div></div>
+        <div class="who"><div class="pimg">${playerImg((a.revealed || !viewer()) && a.player?.image || avatarSrc(c), (a.revealed || !viewer()) && a.player?.nameAr || '')}${a.revealed ? `<span class="pts">${G.points(game, r, a)}</span>` : ''}</div>
+          <div class="meta"><small>${esc(c.name)}${treble ? ' <span class="tagT">ثلاثية!</span>' : has && !a.revealed ? ' <span class="ready">جاهز للكشف</span>' : ''}</small><b data-fit="8" data-fit-group="an">${a.skip ? 'لم يُجب' : esc(a.player && (a.revealed || !viewer()) ? (a.player.nameAr || a.player.nameEn) : '؟')}</b></div></div>
         <div class="cells">${[0, 1, 2].map(k => cellHTML(has && !a.skip ? (a.checks[k] || null) : (a.skip && a.revealed ? { result: 'no', reason: 'لم يُجب' } : null), a.revealed)).join('')}</div>
       </div>${unc.map(k => decideHTML(i, k, r.clubs[k].club, a.checks[k])).join('')}`;
     }
     const has = r.type === 'club' ? !!a.player || a.skip : !!a.club || a.skip;
-    const label = r.type === 'club' ? (a.player ? (a.player.nameAr || a.player.nameEn) : a.skip ? 'لم يُجب' : '؟') : (a.club ? (a.club.ar || a.club.en) : a.skip ? 'لم يُجب' : '؟');
-    const img = r.type === 'club' ? playerImg(a.player?.image || avatarSrc(c), '') : (a.club ? logoImg(a.club, 58) : playerImg(avatarSrc(c), ''));
+    const hide = viewer() && !a.revealed;
+    const label = hide ? (a.skip ? 'لم يُجب' : '؟') : r.type === 'club' ? (a.player ? (a.player.nameAr || a.player.nameEn) : a.skip ? 'لم يُجب' : '؟') : (a.club ? (a.club.ar || a.club.en) : a.skip ? 'لم يُجب' : '؟');
+    const img = hide ? playerImg(avatarSrc(c), '') : r.type === 'club' ? playerImg(a.player?.image || avatarSrc(c), '') : (a.club ? logoImg(a.club, 58) : playerImg(avatarSrc(c), ''));
     const check = has ? { result: a.skip ? 'no' : a.result, reason: a.reason } : null;
     return `<div class="ans ${has ? 'has' : ''} ${a.revealed ? 'done' : ''}" style="--c:${c.color};--n:1" data-ans="${i}" role="button" tabindex="0">
       <div class="who"><div class="pimg">${img}${a.revealed ? `<span class="pts">${G.points(game, r, a)}</span>` : ''}</div><div class="meta"><small>${esc(c.name)}${has && !a.revealed ? ' <span class="ready">جاهز للكشف</span>' : ''}</small><b data-fit="8" data-fit-group="an">${esc(label)}</b></div></div>
@@ -131,6 +201,10 @@ function draw() {
   if (lastTotals) t.forEach((v, i) => { const d = v - lastTotals[i]; if (d) { const sb = el.querySelector(`[data-sb="${i}"]`); sb?.insertAdjacentHTML('beforeend', `<span class="gain">${d > 0 ? '+' : ''}${d}</span>`); } });
   lastTotals = t;
   syncPhones();
+  scrPush();
+  let off = document.getElementById('g-scr-off');
+  if (viewer() && !off) { document.getElementById('dock')?.insertAdjacentHTML('afterend', '<button class="btn sm g-scr-off" id="g-scr-off">✕ إيقاف شاشة العرض</button>'); off = document.getElementById('g-scr-off'); }
+  if (off) { off.hidden = !viewer(); off.onclick = closeScreen; }
 }
 
 function nextHint(r) {
@@ -318,6 +392,7 @@ function resetAnswers(r) { r.answers.forEach(a => { a.club = null; a.player = nu
 
 // automatic modes choose the player / club themselves
 async function autoPrompt(force = false) {
+  if (viewer()) return;
   const r = R();
   if (r.type === 'auction') { if (r.phase === 'clubs' && !busy) aucClubs(); return; }
   if (game.randomClubs && r.type === 'clubs3' && r.clubs.every(x => !x.club) && !busy) return randomClubs();
@@ -568,6 +643,7 @@ function menu() {
   const r = R();
   const m = modal({ title: 'لوحة التحكم', body: `<div class="ctl-grid">
     <button class="btn" data-a="invite">📲 ادعُ المتسابقين</button>
+    ${scr?.mode === 'remote' ? '' : '<button class="btn" data-a="screen">📺 شاشة عرض (تحكم من جوال)</button>'}
     <button class="btn" data-a="fs">⛶ ${document.fullscreenElement ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'}</button>
     <button class="btn" data-a="music">${musicOn() ? '🔇 اقفل موسيقى الخلفية' : '🎵 شغّل موسيقى الخلفية'}</button>
     <button class="btn" data-a="players">👥 المتسابقين</button></div>
@@ -592,6 +668,7 @@ function menu() {
     if (a === 'music') { setMusicOn(!musicOn()); draw(); toast(musicOn() ? 'الموسيقى شغالة' : 'الموسيقى مقفلة'); }
     if (a === 'players') playersPanel();
     if (a === 'invite') invitePhones();
+    if (a === 'screen') openScreen();
     if (a === 'rnd') randomClubs();
     if (a === 'tbskip') tbNewQuestion(true);
     if (a === 'tbend') { if (await confirmBox('إنهاء اللعبة بالتعادل؟')) { game.tiebreak.done = true; game.tiebreak.skipped = true; finish(); } }
@@ -774,6 +851,7 @@ async function tbNewQuestion(replace = false) {
 
 let tbStep = null;
 function tbRun() {
+  if (viewer()) return;
   const q = curQ(); if (!q || q.revealed) return;
   stopTBTimer();
   const tick = () => {
@@ -801,6 +879,7 @@ function stepHTML(st, k, shown) {
 }
 
 function drawTB() {
+  scrPush();
   const el = document.getElementById('game'); if (!el) return;
   const tb = TB(); const q = tb.qs[tb.qs.length - 1];
   const n = tb.qs.length || 1;

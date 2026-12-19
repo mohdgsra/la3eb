@@ -1,18 +1,18 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate, timed, setTimed } from './util.js?v=202612191845';
-import * as db from './db.js?v=202612191845';
-import * as G from './game.js?v=202612191845';
-import * as wd from './wikidata.js?v=202612191845';
-import * as repo from './repo.js?v=202612191845';
-import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612191845';
-import { mountSolo, unmountSolo } from './solo.js?v=202612191845';
-import { mountJoin, unmountJoin } from './join.js?v=202612191845';
-import { mountParty, unmountParty } from './party.js?v=202612191845';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612191845';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612191845';
+import { esc, toast, fmtDate, timed, setTimed } from './util.js?v=202612191850';
+import * as db from './db.js?v=202612191850';
+import * as G from './game.js?v=202612191850';
+import * as wd from './wikidata.js?v=202612191850';
+import * as repo from './repo.js?v=202612191850';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612191850';
+import { mountSolo, unmountSolo } from './solo.js?v=202612191850';
+import { mountJoin, unmountJoin } from './join.js?v=202612191850';
+import { mountParty, unmountParty } from './party.js?v=202612191850';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612191850';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612191850';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612191845';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612191850';
 
 let game = null;
 const ctx = {
@@ -36,7 +36,7 @@ async function route() {
   document.body.classList.remove('no-tabs');
   document.querySelectorAll('.tabs a, .topnav a').forEach(a => a.classList.toggle('on', a.dataset.t === (page === 'player' ? 'search' : ['game', 'results', 'setup', 'solo', 'party'].includes(page) ? 'home' : page)));
   window.scrollTo(0, 0);
-  if (page === 'game') return mountGame(view, ctx);
+  if (page === 'game') return mountGame(view, ctx, arg);
   if (page === 'solo') return mountSolo(view, arg);
   if (page === 'join') return mountJoin(view, arg);
   if (page === 'party') return mountParty(view, arg);

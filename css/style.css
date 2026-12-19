@@ -870,3 +870,9 @@ body.pt-display .topnav{display:none!important}
   body.in-game .topnav a svg,body.no-tabs .topnav a svg{width:20px;height:20px}
   body.in-game .sync-dot,body.no-tabs .sync-dot{display:none}
 }
+
+/* main game on a display screen: the host plays from his phone, this screen only shows */
+body.g-display #dock{display:none}
+body.g-display #game{pointer-events:none}
+.g-scr-off{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:12px;right:auto;width:auto;z-index:60;opacity:.6}
+.g-scr-off:hover{opacity:1}

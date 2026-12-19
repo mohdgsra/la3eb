@@ -1,15 +1,15 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle, timed, setTimed } from './util.js?v=202612191845';
-import * as db from './db.js?v=202612191845';
-import * as G from './game.js?v=202612191845';
-import * as repo from './repo.js?v=202612191845';
-import * as wd from './wikidata.js?v=202612191845';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191845';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191845';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191845';
-import * as room from './room.js?v=202612191845';
+import { esc, toast, shuffle, timed, setTimed } from './util.js?v=202612191850';
+import * as db from './db.js?v=202612191850';
+import * as G from './game.js?v=202612191850';
+import * as repo from './repo.js?v=202612191850';
+import * as wd from './wikidata.js?v=202612191850';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191850';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191850';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191850';
+import * as room from './room.js?v=202612191850';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -97,7 +97,7 @@ async function openDisplay() {
       await r.sub(link.up, m => {
         if (!m) return;
         link.seen = Date.now();
-        if (m.t === 'hello') { if (!link.joined) { link.joined = true; toast('📱 جوال المقدم متصل'); document.querySelector('.modal [data-x="close"]')?.click(); drawDock(); } bcast(); return; }
+        if (m.t === 'hello') { if (!link.joined) { link.joined = true; toast('📱 جوال المقدم متصل'); document.querySelector('.modal .x')?.click(); drawDock(); } bcast(); return; }
         if (m.t === 'run' && H[m.name]) H[m.name](...(m.args || []));
       });
     }
