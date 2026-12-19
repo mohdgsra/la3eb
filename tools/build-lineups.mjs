@@ -6,27 +6,27 @@ const UA = 'la3eb-fi-althalatha/1.0 (https://mohdgsra.github.io/la3eb/; personal
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const yrs = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const PAGES = [
-  ...yrs(1993, 2025).map(y => [`${y} UEFA Champions League final`, `نهائي دوري أبطال أوروبا ${y}`]),
-  ...[1990, 1994, 1998, 2002, 2006, 2010, 2014, 2018, 2022].map(y => [`${y} FIFA World Cup final`, `نهائي كأس العالم ${y}`]),
+  ...yrs(1993, 2026).map(y => [`${y} UEFA Champions League final`, `نهائي دوري أبطال أوروبا ${y}`]),
+  ...[1990, 1994, 1998, 2002, 2006, 2010, 2014, 2018, 2022, 2026].map(y => [`${y} FIFA World Cup final`, `نهائي كأس العالم ${y}`]),
   ...[1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024].map(y => [`UEFA Euro ${y} final`, `نهائي يورو ${y}`]),
-  ...yrs(2010, 2025).map(y => [`${y} UEFA Europa League final`, `نهائي الدوري الأوروبي ${y}`]),
+  ...yrs(2010, 2026).map(y => [`${y} UEFA Europa League final`, `نهائي الدوري الأوروبي ${y}`]),
   ...yrs(1998, 2009).map(y => [`${y} UEFA Cup final`, `نهائي كأس الاتحاد الأوروبي ${y}`]),
-  ...yrs(2000, 2025).map(y => [`${y} FA Cup final`, `نهائي كأس الاتحاد الإنجليزي ${y}`]),
-  ...yrs(2010, 2025).map(y => [`${y} Copa del Rey final`, `نهائي كأس ملك إسبانيا ${y}`]),
-  ...yrs(2010, 2025).map(y => [`${y} DFB-Pokal final`, `نهائي كأس ألمانيا ${y}`]),
-  ...yrs(2010, 2025).map(y => [`${y} Coppa Italia final`, `نهائي كأس إيطاليا ${y}`]),
-  ...yrs(2010, 2025).map(y => [`${y} EFL Cup final`, `نهائي كأس الرابطة الإنجليزية ${y}`]),
+  ...yrs(2000, 2026).map(y => [`${y} FA Cup final`, `نهائي كأس الاتحاد الإنجليزي ${y}`]),
+  ...yrs(2010, 2026).map(y => [`${y} Copa del Rey final`, `نهائي كأس ملك إسبانيا ${y}`]),
+  ...yrs(2010, 2026).map(y => [`${y} DFB-Pokal final`, `نهائي كأس ألمانيا ${y}`]),
+  ...yrs(2010, 2026).map(y => [`${y} Coppa Italia final`, `نهائي كأس إيطاليا ${y}`]),
+  ...yrs(2010, 2026).map(y => [`${y} EFL Cup final`, `نهائي كأس الرابطة الإنجليزية ${y}`]),
   ...[2004, 2007, 2011, 2015, 2019, 2021, 2024].map(y => [`${y} Copa América final`, `نهائي كوبا أمريكا ${y}`]),
   ['Copa América Centenario final', 'نهائي كوبا أمريكا 2016'],
   ...yrs(2005, 2024).map(y => [`${y} FIFA Club World Cup final`, `نهائي كأس العالم للأندية ${y}`]),
   ['2025 FIFA Club World Cup final', 'نهائي كأس العالم للأندية 2025'],
-  ...yrs(2000, 2025).map(y => [`${y} UEFA Super Cup`, `كأس السوبر الأوروبي ${y}`]),
+  ...yrs(2000, 2026).map(y => [`${y} UEFA Super Cup`, `كأس السوبر الأوروبي ${y}`]),
   ...[2004, 2006, 2008, 2010, 2012, 2013, 2015, 2017, 2019, 2021, 2023, 2025].map(y => [`${y} Africa Cup of Nations final`, `نهائي كأس أمم أفريقيا ${y}`]),
   ...[2004, 2007, 2011, 2015, 2019, 2023].map(y => [`${y} AFC Asian Cup final`, `نهائي كأس آسيا ${y}`]),
 ];
 // knockout stages (every match before the final has its own line-up tables) + famous single matches
 const KO = [
-  ...[1990, 1994, 1998, 2002, 2006, 2010, 2014, 2018, 2022].map(y => [`${y} FIFA World Cup knockout stage`, `كأس العالم ${y}`, 'FIFA World Cup']),
+  ...[1990, 1994, 1998, 2002, 2006, 2010, 2014, 2018, 2022, 2026].map(y => [`${y} FIFA World Cup knockout stage`, `كأس العالم ${y}`, 'FIFA World Cup']),
   ...[1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024].map(y => [`UEFA Euro ${y} knockout stage`, `يورو ${y}`, 'UEFA European Championship']),
   ...[2015, 2016, 2019, 2021, 2024].map(y => [`${y} Copa América knockout stage`, `كوبا أمريكا ${y}`, 'Copa América']),
   ['Copa América Centenario knockout stage', 'كوبا أمريكا 2016', 'Copa América'],
