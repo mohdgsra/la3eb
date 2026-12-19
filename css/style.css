@@ -813,3 +813,5 @@ body.pt-remote .pt-card .big{font-size:clamp(17px,3vh,28px)}
 .sl-row b{font-size:14px}.sl-row small{color:var(--mut);font-size:11px;line-height:1.5}
 .sl-row .row{display:flex;gap:6px}.sl-row .row input{flex:1;min-width:0}
 .mc-head{flex-wrap:wrap}
+
+.sl-bulk{margin:.4rem 0;padding:.4rem .6rem;border:1px dashed var(--line,#3a5);border-radius:10px}.sl-bulk summary{cursor:pointer;font-weight:700}.sl-bulk textarea{width:100%;margin:.4rem 0;font-size:.85rem;box-sizing:border-box}
