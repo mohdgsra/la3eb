@@ -24,6 +24,51 @@ const PAGES = [
   ...[2004, 2006, 2008, 2010, 2012, 2013, 2015, 2017, 2019, 2021, 2023, 2025].map(y => [`${y} Africa Cup of Nations final`, `نهائي كأس أمم أفريقيا ${y}`]),
   ...[2004, 2007, 2011, 2015, 2019, 2023].map(y => [`${y} AFC Asian Cup final`, `نهائي كأس آسيا ${y}`]),
 ];
+// the competition behind each kind of final (Wikidata item → its logo, P154)
+const COMP = [[/Champions League final/, 'UEFA Champions League'], [/FIFA World Cup final/, 'FIFA World Cup'], [/UEFA Euro \\d+ final/, 'UEFA European Championship'], [/Europa League final/, 'UEFA Europa League'], [/UEFA Cup final/, 'UEFA Europa League'],
+  [/FA Cup final/, 'FA Cup'], [/Copa del Rey final/, 'Copa del Rey'], [/DFB-Pokal final/, 'DFB-Pokal'], [/Coppa Italia final/, 'Coppa Italia'], [/EFL Cup final/, 'EFL Cup'], [/Copa Am[ée]rica/, 'Copa América'],
+  [/Club World Cup final/, 'FIFA Club World Cup'], [/UEFA Super Cup/, 'UEFA Super Cup'], [/Africa Cup of Nations final/, 'Africa Cup of Nations'], [/AFC Asian Cup final/, 'AFC Asian Cup']];
+const filePath = f => f ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(f.replace(/ /g, '_')) + '?width=160' : null;
+async function logos(qids) {
+  const out = {};
+  for (let i = 0; i < qids.length; i += 45) {
+    const e = await api(WD, { action: 'wbgetentities', ids: qids.slice(i, i + 45).join('|'), props: 'claims|labels', languages: 'ar|en' });
+    for (const [q, ent] of Object.entries(e?.entities || {})) {
+      const c = (ent.claims?.P154 || []).sort((a, b) => (b.rank === 'preferred') - (a.rank === 'preferred'))[0];
+      out[q] = { logo: filePath(c?.mainsnak?.datavalue?.value), ar: ent.labels?.ar?.value || '' };
+    }
+  }
+  return out;
+}
+const LOGO_NAME = /(logo|crest|badge|emblem|escudo|wappen|shield|wordmark|insignia|stemma|ecusson|blason|\.svg$)/i;
+const NOT_LOGO = /(stadium|stadion|estadio|kit|jersey|shirt|team photo|squad|players|map|flag of|trophy|ball)/i;
+// official crest as shown in the English Wikipedia infobox (same rule the main game uses)
+async function infoboxCrests(titles) {
+  const out = {};
+  for (let i = 0; i < titles.length; i += 40) {
+    const chunk = titles.slice(i, i + 40);
+    const j = await api(WP, { action: 'query', titles: chunk.join('|'), prop: 'pageimages', piprop: 'thumbnail|name', pithumbsize: '160', pilicense: 'any', redirects: '1' });
+    if (!j) continue;
+    const back = new Map([...(j.query?.normalized || []), ...(j.query?.redirects || [])].map(x => [x.to, x.from]));
+    for (const pg of Object.values(j.query?.pages || {})) {
+      if (!pg.thumbnail || !LOGO_NAME.test(pg.pageimage || '') || NOT_LOGO.test(pg.pageimage || '')) continue;
+      let t = pg.title; const seen = new Set(); out[t] = pg.thumbnail.source;
+      while (back.has(t) && !seen.has(t)) { seen.add(t); t = back.get(t); out[t] = pg.thumbnail.source; }
+    }
+  }
+  return out;
+}
+const MONTHS = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
+function matchDate(wt) {
+  const m = wt.match(/\|\s*date\s*=\s*([^\n]*)/i); if (!m) return null;
+  const v = m[1];
+  let k = v.match(/\{\{\s*(?:start date|start date and age|dts)[^|]*\|\s*(\d{4})\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})/i);
+  if (k) return `${k[1]}-${k[2].padStart(2, '0')}-${k[3].padStart(2, '0')}`;
+  k = v.match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/) ; if (k && MONTHS[k[2].toLowerCase()]) return `${k[3]}-${String(MONTHS[k[2].toLowerCase()]).padStart(2, '0')}-${k[1].padStart(2, '0')}`;
+  k = v.match(/([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/); if (k && MONTHS[k[1].toLowerCase()]) return `${k[3]}-${String(MONTHS[k[1].toLowerCase()]).padStart(2, '0')}-${k[2].padStart(2, '0')}`;
+  return null;
+}
+
 const LINE = { GK: 'GK', RB: 'DEF', CB: 'DEF', LB: 'DEF', RWB: 'DEF', LWB: 'DEF', SW: 'DEF', DF: 'DEF', DM: 'MID', CM: 'MID', RM: 'MID', LM: 'MID', AM: 'MID', CAM: 'MID', MF: 'MID', RW: 'FWD', LW: 'FWD', CF: 'FWD', ST: 'FWD', SS: 'FWD', FW: 'FWD', RF: 'FWD', LF: 'FWD' };
 
 async function api(base, params) {
@@ -105,6 +150,10 @@ async function arabicLabels(titles) {
   return out;
 }
 
+const compLab = await arabicLabels([...new Set(COMP.map(c => c[1]))]);
+const compQ = Object.fromEntries(COMP.map(c => [c[1], compLab.get(c[1])?.qid]));
+const compLogos = await logos(Object.values(compQ).filter(Boolean));
+const compCrest = await infoboxCrests([...new Set(COMP.map(c => c[1]))]);
 const result = []; const log = [];
 for (const [title, arTitle] of PAGES) {
   const j = await api(WP, { action: 'parse', page: title, prop: 'wikitext', redirects: '1' });
@@ -115,10 +164,17 @@ for (const [title, arTitle] of PAGES) {
   const tm = infoTeams(wt);
   const titles = [...lu.flat().map(p => p.target).filter(Boolean), ...tm.filter(Boolean).map(t => t.target).filter(Boolean)];
   const lab = await arabicLabels([...new Set(titles)]);
+  const date = matchDate(wt);
+  const tq = tm.map(t => t?.target && lab.get(t.target)?.qid).filter(Boolean);
+  const tl = tq.length ? await logos(tq) : {};
+  const tc = await infoboxCrests(tm.map(t => t?.target).filter(Boolean));
+  const teamInfo = tm.map(t => { const L = t?.target && lab.get(t.target); return { name: (L && L.ar) || t?.shown || '', en: t?.target || '', qid: L?.qid || null, logo: (t?.target && tc[t.target]) || (L?.qid && tl[L.qid]?.logo) || null }; });
+  const cq = (COMP.find(c => c[0].test(title)) || [])[1];
   lu.forEach((xi, k) => {
     const team = tm[k] || { shown: '' };
     const teamAr = (team.target && lab.get(team.target)?.ar) || team.shown;
     result.push({
+      date, teams: [teamInfo[k], teamInfo[1 - k]], comp: { name: arTitle.replace(/^نهائي /, '').replace(/\s*\d{4}$/, ''), logo: cq ? (compCrest[cq] || (compQ[cq] && compLogos[compQ[cq]]?.logo) || null) : null, en: cq || null },
       id: 'lu-' + title.replace(/\W+/g, '-').toLowerCase() + '-' + (k + 1),
       title: `${teamAr} — ${arTitle}`, team: teamAr, match: arTitle, source: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_')),
       xi: xi.map(p => { const L = p.target && lab.get(p.target); return { name: (L && L.ar) || p.shown, en: p.shown, qid: L?.qid || null, pos: p.pos, line: p.line }; }),
