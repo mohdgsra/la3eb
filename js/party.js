@@ -1,22 +1,21 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612191725';
-import * as db from './db.js?v=202612191725';
-import * as G from './game.js?v=202612191725';
-import * as repo from './repo.js?v=202612191725';
-import * as wd from './wikidata.js?v=202612191725';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191725';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191725';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191725';
-import * as room from './room.js?v=202612191725';
+import { esc, toast, shuffle } from './util.js?v=202612191757';
+import * as db from './db.js?v=202612191757';
+import * as G from './game.js?v=202612191757';
+import * as repo from './repo.js?v=202612191757';
+import * as wd from './wikidata.js?v=202612191757';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191757';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191757';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191757';
+import * as room from './room.js?v=202612191757';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
   risk: { name: 'ريسك', icon: '⚠️', desc: 'لوحة ٤ فئات × ٤ أسئلة (٥ / ١٠ / ٢٠ / ٤٠). كل متسابق يختار سؤاله.', file: 'risk' },
   kaweer: { name: 'من اللاعب؟', icon: '🕵️', desc: '٥ أدلة تنكشف واحد واحد، ٣٠ ثانية لكل دليل. اللي يغلط يسكت لين الدليل الجاي، واللي يعرف بدري ياخذ نقاط أكثر.', file: 'kaweer' },
   tashkela: { name: 'التشكيلة', icon: '📋', desc: 'تشكيلة مباراة مشهورة ناقص منها لاعبين. صح +١ وخطأ −١.', file: 'lineups' },
-  meen: { name: 'مين في الصورة', icon: '👥', desc: 'صورة الفريق الجماعية قبل المباراة. كل واحد بدوره يسمّي لاعب من الصورة خلال ٣٠ ثانية، والمقدم يكشفه في التشكيلة لو صح. كل واحد عنده ٣ أخطاء (والوقت لو خلص يُحسب خطأ). كل لاعب صح = نقطة.', file: 'lineups' },
   ehbed: { name: 'اهبد صح', icon: '🎭', desc: 'سؤال رقمي. الباقين يكتبون إجابتين خطأ للتمويه، وصاحب الدور يختار من الثلاث.', file: 'ehbed' },
 };
 const BANK_CHAIN = [1, 2, 4, 6, 8, 10];
@@ -178,7 +177,7 @@ export async function mountParty(v, arg) {
   if (mode === 'remote') { mode = 'local'; document.body.classList.remove('pt-remote'); }
   if (!arg) return drawHub();
   const saved = await db.getMeta('partyGame');
-  if (arg === 'resume' && saved && !saved.over) { st = saved; if (st.q?.xi) await preparePics(st.q); else await loadPics(); return draw(); }
+  if (arg === 'resume' && saved && !saved.over && GAMES[saved.game]) { st = saved; if (st.q?.xi) await preparePics(st.q); else await loadPics(); return draw(); }
   if (!GAMES[arg]) return drawHub();
   await startGame(arg);
 }
@@ -188,11 +187,10 @@ async function drawHub() {
   const saved = await db.getMeta('partyGame');
   view.innerHTML = `<div class="party-hub">
     <h2>🎮 ألعاب أكثر</h2>
-    ${saved && !saved.over ? `<a class="panel resume" href="#party/resume"><div><b>لعبة جارية: ${esc(GAMES[saved.game].name)}</b><div class="muted small">${esc(saved.comps.map(c => `${c.name} ${c.score}`).join(' · '))}</div></div><span class="btn primary sm">استئناف</span></a>` : ''}
+    ${saved && !saved.over && GAMES[saved.game] ? `<a class="panel resume" href="#party/resume"><div><b>لعبة جارية: ${esc(GAMES[saved.game].name)}</b><div class="muted small">${esc(saved.comps.map(c => `${c.name} ${c.score}`).join(' · '))}</div></div><span class="btn primary sm">استئناف</span></a>` : ''}
     <div class="ph-grid">${Object.entries(GAMES).map(([k, g]) => `<a class="ph-card" href="#party/${k}"><span class="ic">${g.icon}</span><b>${g.name}</b><small>${g.desc}</small></a>`).join('')}</div>
     <div class="ph-len"><span>طول الجمعة:</span>${Object.entries({ short: 'قصيرة', normal: 'الأنسب', long: 'طويلة' }).map(([k, n]) => `<button class="chip ${((saved?.len) || 'normal') === k ? 'on' : ''}" data-len="${k}">${n}</button>`).join('')}</div>
     <div class="ph-len"><span>عدد المتسابقين أو الفرق:</span>${Array.from({ length: G.MAX_COMPS - G.MIN_COMPS + 1 }, (_, k) => k + G.MIN_COMPS).map(n => `<button class="chip" data-cnt="${n}">${n}</button>`).join('')}</div>
-    <div class="ph-priv" id="ph-priv"></div>
     <p class="muted small">📺 <b>شاشة عرض:</b> داخل أي لعبة اضغط ☰ ← «شاشة عرض»، وصوّر الباركود بجوال المقدم: الأسئلة تطلع على الشاشة والأجوبة عندك بالجوال، وما يطلع الجواب على الشاشة إلا لما تضغط «📺 اعرض الجواب».</p>
     <p class="muted small">الأسماء والصور نفسها اللي في الصفحة الرئيسية. أي معلومة تشوفها غلط، اضغط «⚠️ بلّغ عن خطأ» وتنحفظ في الإعدادات ← قاعدة البيانات.</p></div>`;
   view.querySelectorAll('[data-len]').forEach(b => b.onclick = async () => { await db.setMeta('partyLen', b.dataset.len); view.querySelectorAll('[data-len]').forEach(x => x.classList.toggle('on', x === b)); });
@@ -201,7 +199,6 @@ async function drawHub() {
   const markCnt = () => view.querySelectorAll('[data-cnt]').forEach(x => x.classList.toggle('on', +x.dataset.cnt === (setup.count || 3)));
   markCnt();
   view.querySelectorAll('[data-cnt]').forEach(b => b.onclick = async () => { setup.count = +b.dataset.cnt; await db.setMeta('setup', setup); markCnt(); });
-  drawPriv();
 }
 // ---------- manage «مين في الصورة» cards: edit names/titles, add a team photo with its XI ----------
 let luCache = null;
@@ -381,7 +378,7 @@ async function newTurn() {
 function scoreHTML() {
   const max = Math.max(...st.comps.map(c => c.score));
   return `<div class="pt-scores" style="--cols:${G.colsFor(st.comps.length)}">${st.comps.map((c, i) => `<div class="pt-sc ${i === cur() && turnBased() ? 'now' : ''} ${c.score === max && max > 0 ? 'lead' : ''}" style="--c:${c.color}">
-    <img src="${esc(avSrc(c.avatar, c.color) || SIL(c.color))}" alt=""><b data-fit="8" data-fit-group="ptn">${esc(c.name)}${st.game === 'meen' && st.q?.wrong ? `<small class="lives">${st.q.wrong[i] >= 3 ? 'طلع ❌' : '❤️'.repeat(3 - st.q.wrong[i])}</small>` : ''}</b><span class="s">${c.score}</span></div>`).join('')}</div>`;
+    <img src="${esc(avSrc(c.avatar, c.color) || SIL(c.color))}" alt=""><b data-fit="8" data-fit-group="ptn">${esc(c.name)}${st.game === 'meen' && st.q?.wrong ? `<small class="lives">${st.q.wrong[i] >= 3 ? 'طلع ❌' : '❤️'.repeat(3 - st.q.wrong[i])}</small>` : ''}</b><span class="s" dir="ltr">${c.score}</span></div>`).join('')}</div>`;
 }
 const turnBased = () => ['bank', 'risk', 'tashkela', 'ehbed'].includes(st.game);
 function headHTML() {
@@ -409,6 +406,7 @@ const flagBtn = () => `<button class="pt-flag" data-flag title="بلّغ عن خ
 
 // بنك
 function bankHTML() {
+  if (!st.q?.qs) return '<div class="party-loading"><span class="spinner"></span></div>';
   const q = st.q, item = q.qs[q.i];
   const nextVal = BANK_CHAIN[Math.min(q.chain, BANK_CHAIN.length - 1)];
   return `<div class="bank-top"><div class="bk-chain">${BANK_CHAIN.map((v, k) => `<span class="${k < q.chain ? 'on' : ''} ${k === q.chain ? 'next' : ''}">${v}</span>`).join('')}</div>

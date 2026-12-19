@@ -821,3 +821,26 @@ body.pt-remote .pt-card .big{font-size:clamp(17px,3vh,28px)}
 .comps.n5 .comp-card,.comps.n6 .comp-card,.comps.n7 .comp-card,.comps.n8 .comp-card{padding:6px}
 .comps.n5 .acts,.comps.n6 .acts,.comps.n7 .acts,.comps.n8 .acts{gap:4px}
 .comps.n5 .acts .btn,.comps.n6 .acts .btn,.comps.n7 .acts .btn,.comps.n8 .acts .btn{padding:4px 6px;font-size:.75rem}
+
+/* phones (portrait): «ألعاب أكثر» scroll freely instead of squeezing into one screen */
+@media (max-width:600px) and (orientation:portrait){
+  body.fit main:has(> .party:not(.end)),body.fit main:has(.party:not(.end)){overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
+  .party:not(.end){flex:1 0 auto;height:auto;min-height:0;gap:10px}
+  .party .pt-main,.party .pt-card{flex:none;min-height:0;overflow:visible}
+  .party .pt-card{justify-content:flex-start;padding:12px 8px 40px}
+  .pt-scores{gap:6px}
+  .pt-sc{flex-direction:column;gap:3px;padding:6px 4px;text-align:center}
+  .pt-sc img{width:40px;height:40px}
+  .pt-sc b{flex:none;width:100%;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
+  .pt-sc .s{font-size:26px;line-height:1}
+  .party .pitch{flex:none;width:100%;gap:14px;padding:12px 4px;justify-content:flex-start}
+  .party .pl{max-width:none}
+  .party .pl .shirt{width:56px;height:56px}
+  .party .pl .nm{font-size:14px}
+  .party .mh-t b{font-size:15px}.party .mh small{font-size:12px}.party .mh-c b{font-size:14px}
+  .party .pt-card .big{font-size:22px}
+  .party .pt-hint{font-size:16px}
+  .party .pt-flag{bottom:8px}
+  body.fit main:has(.party:not(.end)) > .dock{position:sticky;bottom:0;z-index:5}
+}
+.pt-sc .s{direction:ltr;unicode-bidi:isolate}
