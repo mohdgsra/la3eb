@@ -30,6 +30,7 @@ const KO = [
   ...[1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024].map(y => [`UEFA Euro ${y} knockout stage`, `يورو ${y}`, 'UEFA European Championship']),
   ...[2015, 2016, 2019, 2021, 2024].map(y => [`${y} Copa América knockout stage`, `كوبا أمريكا ${y}`, 'Copa América']),
   ['Copa América Centenario knockout stage', 'كوبا أمريكا 2016', 'Copa América'],
+  ['2026 FIFA World Cup round of 32', 'كأس العالم 2026', 'FIFA World Cup', 'دور الـ32'],
 ];
 const FAMOUS = [
   ['Argentina v England (1986 FIFA World Cup)', 'ربع نهائي كأس العالم 1986: الأرجنتين ضد إنجلترا', 'FIFA World Cup'],
@@ -186,20 +187,20 @@ async function arabicLabels(titles) {
   return out;
 }
 
-const ROUND = [[/round of 16|second round|eighth-finals/i, 'دور الـ16'], [/quarter-?finals?/i, 'ربع نهائي'], [/semi-?finals?/i, 'نصف نهائي'], [/third[- ]place|third place|match for third/i, 'مباراة المركز الثالث'], [/^\s*final\s*$/i, 'FINAL']];
-const CODE = { ARG:'Argentina',BRA:'Brazil',GER:'Germany',FRG:'West Germany',ITA:'Italy',ESP:'Spain',FRA:'France',ENG:'England',NED:'Netherlands',POR:'Portugal',BEL:'Belgium',CRO:'Croatia',URU:'Uruguay',MEX:'Mexico',USA:'United States',SUI:'Switzerland',SWE:'Sweden',DEN:'Denmark',RUS:'Russia',COL:'Colombia',CHI:'Chile',JPN:'Japan',KOR:'South Korea',MAR:'Morocco',SEN:'Senegal',GHA:'Ghana',NGA:'Nigeria',CMR:'Cameroon',AUS:'Australia',POL:'Poland',ROU:'Romania',BUL:'Bulgaria',IRL:'Republic of Ireland',CZE:'Czech Republic',TCH:'Czechoslovakia',TUR:'Turkey',GRE:'Greece',WAL:'Wales',SCO:'Scotland',NIR:'Northern Ireland',UKR:'Ukraine',AUT:'Austria',HUN:'Hungary',SVK:'Slovakia',SVN:'Slovenia',SRB:'Serbia',YUG:'Yugoslavia',FRY:'Serbia and Montenegro',ISL:'Iceland',NOR:'Norway',PAR:'Paraguay',PER:'Peru',ECU:'Ecuador',VEN:'Venezuela',BOL:'Bolivia',CRC:'Costa Rica',ALG:'Algeria',TUN:'Tunisia',KSA:'Saudi Arabia',IRN:'Iran',QAT:'Qatar',CAN:'Canada',JAM:'Jamaica',GEO:'Georgia',ALB:'Albania',CIV:'Ivory Coast',RSA:'South Africa',EGY:'Egypt',ISR:'Israel',PAN:'Panama',HON:'Honduras',BIH:'Bosnia and Herzegovina',MKD:'North Macedonia',FIN:'Finland',LVA:'Latvia',CIS:'CIS' };
+const ROUND = [[/round of 32/i, 'دور الـ32'], [/round of 16|second round|eighth-finals/i, 'دور الـ16'], [/quarter-?finals?/i, 'ربع نهائي'], [/semi-?finals?/i, 'نصف نهائي'], [/third[- ]place|third place|match for third/i, 'مباراة المركز الثالث'], [/^\s*final\s*$/i, 'FINAL']];
+const CODE = { ARG:'Argentina',BRA:'Brazil',GER:'Germany',FRG:'West Germany',ITA:'Italy',ESP:'Spain',FRA:'France',ENG:'England',NED:'Netherlands',POR:'Portugal',BEL:'Belgium',CRO:'Croatia',URU:'Uruguay',MEX:'Mexico',USA:'United States',SUI:'Switzerland',SWE:'Sweden',DEN:'Denmark',RUS:'Russia',COL:'Colombia',CHI:'Chile',JPN:'Japan',KOR:'South Korea',MAR:'Morocco',SEN:'Senegal',GHA:'Ghana',NGA:'Nigeria',CMR:'Cameroon',AUS:'Australia',POL:'Poland',ROU:'Romania',BUL:'Bulgaria',IRL:'Republic of Ireland',CZE:'Czech Republic',TCH:'Czechoslovakia',TUR:'Turkey',GRE:'Greece',WAL:'Wales',SCO:'Scotland',NIR:'Northern Ireland',UKR:'Ukraine',AUT:'Austria',HUN:'Hungary',SVK:'Slovakia',SVN:'Slovenia',SRB:'Serbia',YUG:'Yugoslavia',FRY:'Serbia and Montenegro',ISL:'Iceland',NOR:'Norway',PAR:'Paraguay',PER:'Peru',ECU:'Ecuador',VEN:'Venezuela',BOL:'Bolivia',CRC:'Costa Rica',ALG:'Algeria',TUN:'Tunisia',KSA:'Saudi Arabia',IRN:'Iran',QAT:'Qatar',CAN:'Canada',JAM:'Jamaica',GEO:'Georgia',ALB:'Albania',CIV:'Ivory Coast',RSA:'South Africa',EGY:'Egypt',ISR:'Israel',PAN:'Panama',HON:'Honduras',BIH:'Bosnia and Herzegovina',MKD:'North Macedonia',FIN:'Finland',LVA:'Latvia',CIS:'CIS',CPV:'Cape Verde',COD:'DR Congo',UZB:'Uzbekistan',JOR:'Jordan',HAI:'Haiti',CUW:'Curaçao',NZL:'New Zealand' };
 // one page with many matches → [{text, round, teams:[{target,shown}]}]
-function koMatches(wt) {
-  const out = []; let round = null, head = null;
+function koMatches(wt, defRound = null) {
+  const out = []; let round = defRound, head = null;
   const parts = wt.split(/(^=+[^=\n]+=+\s*$)/m);
   let buf = '';
   const flush = () => {
-    const boxes = buf.split(/\{\{\s*football ?box/i).slice(1);
+    const boxes = buf.split(/\{\{\s*(?:#invoke:\s*)?football ?box/i).slice(1);
     boxes.forEach((b, i) => {
       const fld = n => { const m = b.match(new RegExp(`\\|\\s*team${n}\\s*=\\s*([^\\n|]*(?:\\|[^\\n}]*\\}\\})?)`)); return m ? m[1] : ''; };
       const team = (raw, k) => {
         const l = raw.match(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/); if (l) return { target: l[1], shown: l[2] || l[1] };
-        const c = raw.match(/\{\{\s*fb\w*(?:-rt)?\s*\|\s*([A-Z]{3})/i); if (c && CODE[c[1].toUpperCase()]) { const n = CODE[c[1].toUpperCase()]; return { target: n + ' national football team', shown: n }; }
+        const c = raw.match(/\{\{\s*(?:#invoke:\s*flag\s*\|\s*)?fb\w*(?:-rt)?\s*\|\s*([A-Z]{3})/i); if (c && CODE[c[1].toUpperCase()]) { const n = CODE[c[1].toUpperCase()]; return { target: n + ' national football team', shown: n }; }
         const hv = head && boxes.length === 1 && head.split(/\s+(?:vs?\.?|v)\s+/i); if (hv && hv.length === 2) { const n = hv[k].trim(); return { target: n + ' national football team', shown: n }; }
         return null;
       };
@@ -285,11 +286,11 @@ for (const [title, arTitle, cq] of FAMOUS) {
   await addMatch({ wt, lu, tm, idBase: slug(j.parse.title || title), arTitle, cq, src });
   seenFam.add(arTitle); log.push('ok ' + title); await sleep(400);
 }
-for (const [page, arComp, cq] of KO) {
+for (const [page, arComp, cq, defRound] of KO) {
   const j = await api(WP, { action: 'parse', page, prop: 'wikitext', redirects: '1' });
   const wt = j?.parse?.wikitext?.['*'];
   if (!wt) { log.push('missing ' + page); continue; }
-  const ms = koMatches(wt); let n = 0;
+  const ms = koMatches(wt, defRound); let n = 0;
   for (const m of ms) {
     const lu = parseLineups(m.text);
     if (lu.length !== 2) { log.push(`  no lineups ${page}: ${m.teams.map(t => t.shown).join(' v ')} (${lu.length})`); continue; }
