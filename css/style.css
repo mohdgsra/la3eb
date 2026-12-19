@@ -741,3 +741,10 @@ body.fit{bottom:auto;height:var(--app-h,100%);padding-bottom:var(--ios-bar,0px)}
 .mh-t b{font-size:clamp(12px,2vh,17px);line-height:1.2}.mh-t.me b{color:var(--neon)}
 .mh small{color:var(--mut);font-size:clamp(10px,1.5vh,13px)}.mh-c b{font-size:clamp(11px,1.8vh,15px);color:var(--amber)}
 .mh img{object-fit:contain}
+.pl .shirt.ph{padding:0;overflow:hidden;background:#0a160f;border-color:#e6f5ea}
+.pl .shirt.ph img{width:100%;height:100%;object-fit:cover;object-position:50% 15%}
+.pl .shirt{width:clamp(30px,5.6vh,50px);height:clamp(30px,5.6vh,50px)}
+.pl.got .shirt.ph{border:3px solid var(--c)}
+.ph-get{background:none;border:0;font-size:clamp(13px,2.2vh,18px);cursor:pointer;padding:0;line-height:1}
+.mh-get{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:1px dashed #5a7a62;border-radius:12px;padding:3px 6px;color:inherit;cursor:pointer;font-family:inherit}
+.mh-get span{font-size:11px;color:var(--amber)}

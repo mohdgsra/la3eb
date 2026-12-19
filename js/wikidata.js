@@ -2,7 +2,7 @@
 // Sources: Wikidata (career, appearances, identity), Wikipedia (club crests, articles),
 // Wikimedia Commons (player photos, flags). All are free public APIs with CORS, no keys.
 
-import { norm, hasArabic } from './util.js?v=202612190942';
+import { norm, hasArabic } from './util.js?v=202612190945';
 
 const WDQS = 'https://query.wikidata.org/sparql';
 const WDAPI = 'https://www.wikidata.org/w/api.php';
@@ -432,4 +432,36 @@ export async function trioIndex(clubIds, minFame = 30) {
   for (let i = 0; i < batches.length; i += 3) await Promise.all(batches.slice(i, i + 3).map(b => run(b).catch(() => {})));
   if (!ok) throw new Error('index failed');
   return [...pairs].filter(([, e]) => e.cs.size >= 3).map(([p, e]) => ({ p, cs: [...e.cs], f: e.f }));
+}
+
+// One player's photo, fetched live when the host asks for it: Wikidata image (P18) first,
+// then the photo of the player's English Wikipedia article. Returns null if neither exists.
+export async function playerPhoto(qid, enName = '') {
+  let enwiki = '';
+  if (qid) {
+    const j = await getJSON(WDAPI + '?' + new URLSearchParams({ action: 'wbgetentities', ids: qid, props: 'claims|sitelinks', sitefilter: 'enwiki', format: 'json', origin: '*' }));
+    const e = j.entities?.[qid];
+    const f = (e?.claims?.P18 || []).sort((a, b) => (b.rank === 'preferred') - (a.rank === 'preferred'))[0]?.mainsnak?.datavalue?.value;
+    if (f && !NOT_PHOTO.test(f)) return { url: commonsThumb(f, 300), page: commonsPage(f) };
+    enwiki = e?.sitelinks?.enwiki?.title || '';
+  }
+  const t = enwiki || enName; if (!t) return null;
+  const m = await wikiImages([t], 300);
+  const x = m.get(t); return x ? { url: x.src, page: x.page } : null;
+}
+
+// One club's / national team's crest, fetched live when the host asks: the crest in the English
+// Wikipedia infobox first, then Wikidata's logo (P154). Pictures that are clearly not a crest are skipped.
+export async function teamCrest(enTitle, qid) {
+  if (enTitle) {
+    const j = await getJSON(ENWIKI + '?' + new URLSearchParams({ action: 'query', titles: enTitle, prop: 'pageimages', piprop: 'thumbnail|name', pithumbsize: '160', pilicense: 'any', format: 'json', origin: '*', redirects: '1' }));
+    const pg = Object.values(j.query?.pages || {})[0];
+    if (pg?.thumbnail && !NOT_LOGO.test(pg.pageimage || '') && !/\.(jpe?g)$/i.test(pg.pageimage || '')) return pg.thumbnail.source;
+  }
+  if (qid) {
+    const j = await getJSON(WDAPI + '?' + new URLSearchParams({ action: 'wbgetentities', ids: qid, props: 'claims', format: 'json', origin: '*' }));
+    const f = (j.entities?.[qid]?.claims?.P154 || []).sort((a, b) => (b.rank === 'preferred') - (a.rank === 'preferred'))[0]?.mainsnak?.datavalue?.value;
+    if (f) return commonsThumb(f, 160);
+  }
+  return null;
 }

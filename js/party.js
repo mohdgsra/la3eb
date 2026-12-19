@@ -1,13 +1,14 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612190942';
-import * as db from './db.js?v=202612190942';
-import * as G from './game.js?v=202612190942';
-import * as repo from './repo.js?v=202612190942';
-import { avatarSrc as avSrc } from './avatar.js?v=202612190942';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612190942';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612190942';
+import { esc, toast, shuffle } from './util.js?v=202612190945';
+import * as db from './db.js?v=202612190945';
+import * as G from './game.js?v=202612190945';
+import * as repo from './repo.js?v=202612190945';
+import * as wd from './wikidata.js?v=202612190945';
+import { avatarSrc as avSrc } from './avatar.js?v=202612190945';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612190945';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612190945';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -35,13 +36,49 @@ async function loadQ(file) {
   return (qcache[file] = list);
 }
 
+// ---------- photos & crests (bundled database first; the host can ask for a missing one) ----------
+let pics = null;   // { p:{qid:url|''}, t:{key:url|''} }  '' = looked up, none found
+async function loadPics() { if (!pics) pics = (await db.getMeta('partyPics')) || { p: {}, t: {} }; return pics; }
+const savePics = () => db.setMeta('partyPics', pics);
+async function preparePics(q) {
+  await loadPics();
+  if (!(await repo.bundleInfo())) { repo.loadBundledDB().then(async () => { if (st?.q === q) { await preparePics(q); draw(); } }); return; }
+  for (const p of q.xi || []) if (p.qid && !(p.qid in pics.p)) { const u = await repo.bundledPhoto(p.qid).catch(() => null); if (u) pics.p[p.qid] = u; }
+}
+const teamKey = t => t?.qid || t?.en || t?.name || '';
+const teamLogo = t => t?.logo || (pics?.t[teamKey(t)] || null);
+async function fetchPhoto(k) {
+  const p = st.q.xi[k]; if (!p) return;
+  toast('جاري جلب الصورة…');
+  try {
+    const r = await wd.playerPhoto(p.qid, p.en);
+    if (r) { pics.p[p.qid || p.en] = r.url; toast('تمت إضافة الصورة ✓'); } else { pics.p[p.qid || p.en] = ''; toast('ما لقيت صورة موثوقة لهذا اللاعب', 'bad'); }
+    await savePics(); draw();
+  } catch { toast('تعذّر الاتصال — تأكد من الإنترنت', 'bad'); }
+}
+async function fetchAllPhotos() {
+  const miss = st.q.xi.map((p, k) => k).filter(k => !photoOf(st.q.xi[k]));
+  if (!miss.length) return toast('كل الصور موجودة');
+  toast(`جاري جلب ${miss.length} صورة…`);
+  let got = 0;
+  for (const k of miss) { const p = st.q.xi[k]; try { const r = await wd.playerPhoto(p.qid, p.en); pics.p[p.qid || p.en] = r ? r.url : ''; if (r) got++; } catch {} }
+  await savePics(); draw(); toast(got ? `تمت إضافة ${got} صورة ✓` : 'ما لقيت صور جديدة', got ? '' : 'bad');
+}
+async function fetchCrest(i) {
+  const t = st.q.teams?.[i]; if (!t) return;
+  toast('جاري جلب الشعار…');
+  try { const u = await wd.teamCrest(t.en, t.qid); pics.t[teamKey(t)] = u || ''; await savePics(); draw(); toast(u ? 'تمت إضافة الشعار ✓' : 'ما لقيت شعار موثوق', u ? '' : 'bad'); }
+  catch { toast('تعذّر الاتصال — تأكد من الإنترنت', 'bad'); }
+}
+const photoOf = p => pics?.p[p.qid || p.en] || null;
+
 // ---------- mount ----------
 export async function mountParty(v, arg) {
   view = v; stopTimer();
   document.body.classList.add('in-game');
   if (!arg) return drawHub();
   const saved = await db.getMeta('partyGame');
-  if (arg === 'resume' && saved && !saved.over) { st = saved; return draw(); }
+  if (arg === 'resume' && saved && !saved.over) { st = saved; if (st.q?.xi) await preparePics(st.q); else await loadPics(); return draw(); }
   if (!GAMES[arg]) return drawHub();
   await startGame(arg);
 }
@@ -101,6 +138,7 @@ async function newTurn() {
     const [x] = pick(list); st.used.push(x.id);
     st.q = { ...x, fakes: ['', ''], opts: null, picked: null };
   }
+  if (g === 'tashkela' || g === 'meen') await preparePics(st.q);
   await save(); draw();
 }
 
@@ -174,15 +212,24 @@ const fmtDate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); retu
 function matchHead(q) {
   if (!q.teams) return `<b class="lt">${esc(q.title)}</b>`;
   const [a, b] = q.teams, c = q.comp || {};
-  return `<div class="mh"><div class="mh-t me">${logoImg({ logo: a.logo, ar: a.name }, 44)}<b>${esc(cleanTeam(a.name))}</b><small>التشكيلة المطلوبة</small></div>
+  const crest = (t, i) => teamLogo(t) ? logoImg({ logo: teamLogo(t), ar: t.name }, 44) : `<button class="mh-get" data-crest="${i}" title="جيب الشعار">${logoImg({ ar: cleanTeam(t.name) }, 44)}<span>📥 جيب الشعار</span></button>`;
+  return `<div class="mh"><div class="mh-t me">${crest(a, 0)}<b>${esc(cleanTeam(a.name))}</b><small>التشكيلة المطلوبة</small></div>
     <div class="mh-c">${c.logo ? logoImg({ logo: c.logo, ar: c.name }, 40) : ''}<b>${esc(c.name || q.match || '')}</b><small>${esc(fmtDate(q.date) || (q.match || '').match(/\d{4}/)?.[0] || '')}</small></div>
-    <div class="mh-t">${logoImg({ logo: b.logo, ar: b.name }, 44)}<b>${esc(cleanTeam(b.name))}</b><small>الخصم</small></div></div>`;
+    <div class="mh-t">${crest(b, 1)}<b>${esc(cleanTeam(b.name))}</b><small>الخصم</small></div></div>`;
+}
+// shirt circle: photo when known and allowed to show; a «📷» button when the photo is missing
+function face(p, k, show) {
+  const u = photoOf(p);
+  if (show && u) return `<span class="shirt ph">${playerImg(u, p.name)}</span>`;
+  if (show && pics && pics.p[p.qid || p.en] !== '') return `<span class="shirt"><button class="ph-get" data-ph="${k}" title="جيب صورة اللاعب">📷</button></span>`;
+  return null;
 }
 function tashHTML() {
   const q = st.q;
   return `<div class="pt-card lineup">${matchHead(q)}${pitch(q.xi, (p, k) => {
     const h = q.hide.includes(k), r = q.res[k];
-    return `<div class="pl ${h ? 'hid' : ''} ${r ? 'r-' + r : ''}" ${h && !r ? `data-hid="${k}"` : ''}><span class="shirt">${h ? (r || q.shown ? '' : '؟') : ''}</span><span class="nm">${h && !r && !q.shown ? '؟؟' : esc(p.name)}</span></div>`;
+    const vis = !h || r || q.shown;
+    return `<div class="pl ${h ? 'hid' : ''} ${r ? 'r-' + r : ''}" ${h && !r ? `data-hid="${k}"` : ''}>${face(p, k, vis) || `<span class="shirt">${h ? (r || q.shown ? '' : '؟') : ''}</span>`}<span class="nm">${h && !r && !q.shown ? '؟؟' : esc(p.name)}</span></div>`;
   })}${flagBtn()}</div><p class="pt-hint">دور <b style="color:${comp(cur()).color}">${esc(comp(cur()).name)}</b>: مين الناقصين؟ ${q.shown ? '' : '(المقدم يضغط على اللاعب: صح أو خطأ)'}</p>`;
 }
 // مين في التشكيلة
@@ -190,7 +237,7 @@ function meenHTML() {
   const q = st.q;
   return `<div class="pt-card lineup"><b class="lt">${esc(q.title)} ${q.reveal ? '' : `<span class="bk-time tt ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}</b>${pitch(q.xi, (p, k) => {
     const f = q.found[k];
-    return `<div class="pl ${f != null ? 'got' : 'hid'}" style="${f != null ? `--c:${comp(f).color}` : ''}" data-mk="${k}"><span class="shirt"></span><span class="nm">${f != null || q.reveal ? esc(p.name) : (q.peek ? `<i>${esc(p.name)}</i>` : '؟')}</span></div>`;
+    return `<div class="pl ${f != null ? 'got' : 'hid'}" style="${f != null ? `--c:${comp(f).color}` : ''}" data-mk="${k}">${face(p, k, f != null || q.reveal) || '<span class="shirt"></span>'}<span class="nm">${f != null || q.reveal ? esc(p.name) : (q.peek ? `<i>${esc(p.name)}</i>` : '؟')}</span></div>`;
   })}${flagBtn()}</div>
   <p class="pt-hint">${st.comps.map((c, i) => `<span style="color:${c.color}">${esc(c.name)}: ${q.count[i]} ✓${q.wrong[i] ? ' ❌ طلع' : ''}</span>`).join(' · ')}</p>`;
 }
@@ -246,6 +293,8 @@ function drawDock() {
 
 function wire() {
   view.querySelectorAll('[data-flag]').forEach(b => b.onclick = flagQuestion);
+  view.querySelectorAll('[data-ph]').forEach(b => b.onclick = e => { e.stopPropagation(); fetchPhoto(+b.dataset.ph); });
+  view.querySelectorAll('[data-crest]').forEach(b => b.onclick = () => fetchCrest(+b.dataset.crest));
   view.querySelectorAll('[data-tile]').forEach(b => b.onclick = () => { st.q.sel = b.dataset.tile.split(',').map(Number); st.q.shown = false; st.q.left = 45; startQTimer(); save(); draw(); });
   view.querySelectorAll('[data-hid]').forEach(b => b.onclick = () => tashMark(+b.dataset.hid));
   view.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => meenMark(+b.dataset.mk));
@@ -402,13 +451,14 @@ function menu() {
     <button class="btn" data-m="fs">⛶ ملء الشاشة</button>
     <button class="btn" data-m="music">${musicOn() ? '🔇 اقفل الموسيقى' : '🎵 شغّل الموسيقى'}</button>
     <button class="btn" data-m="skip">⏭ سؤال ثاني</button>
-    <button class="btn" data-m="flag">⚠️ بلّغ عن خطأ</button></div>
+    <button class="btn" data-m="flag">⚠️ بلّغ عن خطأ</button>${st.q?.xi ? '<button class="btn" data-m="pics">📷 جيب الصور الناقصة</button>' : ''}</div>
     <div class="row" style="margin-top:10px"><button class="btn" data-m="score">تعديل النقاط</button><button class="btn" data-m="end">إنهاء وعرض النتيجة</button><a class="btn ghost" href="#party">ألعاب ثانية</a></div>
     <p class="muted small" style="margin-top:10px">${esc(GAMES[st.game].desc)}</p>` });
   m.body.onclick = async e => {
     const b = e.target.closest('[data-m]'); if (!b) return; m.close();
     const a = b.dataset.m;
     if (a === 'fs') toggleFull();
+    if (a === 'pics') fetchAllPhotos();
     if (a === 'music') { setMusicOn(!musicOn()); draw(); }
     if (a === 'skip') { stopTimer(); await newTurn(); }
     if (a === 'flag') flagQuestion();
