@@ -1,15 +1,15 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612191015';
-import * as db from './db.js?v=202612191015';
-import * as G from './game.js?v=202612191015';
-import * as repo from './repo.js?v=202612191015';
-import * as wd from './wikidata.js?v=202612191015';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191015';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191015';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191015';
-import * as room from './room.js?v=202612191015';
+import { esc, toast, shuffle } from './util.js?v=202612191017';
+import * as db from './db.js?v=202612191017';
+import * as G from './game.js?v=202612191017';
+import * as repo from './repo.js?v=202612191017';
+import * as wd from './wikidata.js?v=202612191017';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191017';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191017';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191017';
+import * as room from './room.js?v=202612191017';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -49,6 +49,19 @@ async function privateCards() {
   return privCards;
 }
 const driveImg = (id, w = 1600) => `https://lh3.googleusercontent.com/d/${id}=w${w}`;
+// all «مين في الصورة» cards: the host's Remontada cards (with his edits) + cards he added himself
+// card: { id, title, xi:[11 names], img }  img = Drive id (Remontada) | https link | 'local:<id>' (picture kept on this device)
+const localImgs = {};
+async function allCards() {
+  const edits = (await db.getMeta('meenEdits')) || {}, custom = (await db.getMeta('meenCustom')) || [];
+  const priv = ((await privateCards()) || []).map(c => ({ ...c, src: 'r', imgUrl: driveImg(c.img), ...(edits[c.id] || {}) }));
+  return [...priv, ...custom.map(c => ({ ...c, src: 'c', imgUrl: c.img }))];
+}
+async function resolveImg(u) {
+  if (!u?.startsWith('local:')) return u;
+  if (!(u in localImgs)) localImgs[u] = (await db.getMeta('meenImg:' + u.slice(6))) || '';
+  return localImgs[u];
+}
 let tpCache = null;
 async function teamPhotos() {
   if (tpCache) return tpCache;
@@ -68,6 +81,7 @@ async function loadQ(file) {
 function bcast() {
   if (mode !== 'display' || !link || !st) return;
   const { used, ...rest } = st;
+  if (rest.q?.img?.startsWith?.('data:')) rest.q = { ...rest.q, img: '' };
   const ph = {}; (st.q?.xi || []).forEach(p => { const u = photoOf(p); if (u) ph[p.qid || p.en] = u; });
   const tl = {}; (st.q?.teams || []).forEach(t => { const u = teamLogo(t); if (u) tl[teamKey(t)] = u; });
   link.pub(link.down, { t: 'st', st: rest, ph, tl });
@@ -184,11 +198,83 @@ async function drawHub() {
   const len = await db.getMeta('partyLen'); if (len) view.querySelectorAll('[data-len]').forEach(x => x.classList.toggle('on', x.dataset.len === len));
   drawPriv();
 }
+// ---------- manage «مين في الصورة» cards: edit names/titles, add a team photo with its XI ----------
+let luCache = null;
+async function manageCards() {
+  const cards = await allCards();
+  const m = modal({ title: '✏️ صور «مين في الصورة»', body: `<div class="mc-head"><button class="btn primary sm" id="mc-new">➕ صورة فريق جديدة</button><input id="mc-q" placeholder="بحث…"></div>
+    <div class="mc-list">${cards.map(c => `<div class="mc-row" data-t="${esc(c.title)}"><img src="${esc(c.imgUrl?.startsWith('local:') ? '' : (c.imgUrl || '').replace(/=w\d+$/, '=w240'))}" data-local="${esc(c.imgUrl?.startsWith('local:') ? c.imgUrl : '')}" alt="" referrerpolicy="no-referrer"><div><b>${esc(c.title)}</b><small>${esc(c.xi.filter(Boolean).join('، '))}</small></div><button class="btn sm" data-ed="${esc(c.id)}">تعديل</button></div>`).join('') || '<p class="muted">ما فيه صور. افتح صور ريمونتادا بكلمة السر أو أضف صورة.</p>'}</div>` });
+  m.body.querySelectorAll('img[data-local]').forEach(async im => { if (im.dataset.local) im.src = await resolveImg(im.dataset.local); });
+  m.body.querySelector('#mc-q').oninput = e => { const q = e.target.value.trim(); m.body.querySelectorAll('.mc-row').forEach(r => r.style.display = !q || r.dataset.t.includes(q) || r.textContent.includes(q) ? '' : 'none'); };
+  m.body.querySelector('#mc-new').onclick = () => { m.close(); editCard(null); };
+  m.body.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { m.close(); editCard(cards.find(c => c.id === b.dataset.ed)); });
+}
+async function editCard(card) {
+  const isNew = !card, xi = [...(card?.xi || []), ...Array(11).fill('')].slice(0, 11);
+  const m = modal({ title: isNew ? '➕ صورة فريق جديدة' : '✏️ تعديل', body: `<div class="mc-edit">
+    ${card?.src === 'r' ? '' : `<label>الصورة: رابط صورة أو ملف من جهازك</label><div class="row"><input id="ce-url" placeholder="https://…" value="${esc(card && !card.img?.startsWith('local:') ? card.img : '')}"><label class="btn sm">📁 من الجهاز<input type="file" id="ce-file" accept="image/*" hidden></label></div>`}
+    <div class="ce-prev">${card?.imgUrl ? `<img id="ce-img" src="${esc(card.imgUrl.startsWith('local:') ? '' : card.imgUrl)}" referrerpolicy="no-referrer">` : '<img id="ce-img" hidden>'}</div>
+    <label>العنوان (الفريق + المباراة أو الموسم)</label><input id="ce-title" value="${esc(card?.title || '')}" placeholder="مثلاً: ريال مدريد نهائي الأبطال 2017">
+    <label>عبّي الأسماء تلقائياً من مباراة نهائية (اختياري)</label><div class="row"><input id="ce-find" placeholder="اكتب اسم الفريق أو السنة…"><select id="ce-match"><option value="">—</option></select></div>
+    <label>اللاعبين اللي في الصورة (إلى ١١)</label><div class="ce-xi">${xi.map((n, k) => `<input data-n="${k}" value="${esc(n)}" placeholder="لاعب ${k + 1}">`).join('')}</div></div>`,
+    footer: `${isNew || card.src === 'r' ? '' : '<button class="btn danger" id="ce-del">حذف</button>'}${card?.src === 'r' ? '<button class="btn ghost" id="ce-reset">رجّع الأصل</button>' : ''}<button class="btn primary" id="ce-ok">حفظ</button>` });
+  const $ = sel => m.el.querySelector(sel);
+  let picked = null;
+  if (card?.imgUrl?.startsWith('local:')) $('#ce-img').src = await resolveImg(card.imgUrl);
+  $('#ce-url') && ($('#ce-url').oninput = e => { picked = null; $('#ce-img').hidden = false; $('#ce-img').src = e.target.value.trim(); });
+  $('#ce-file') && ($('#ce-file').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    picked = await shrinkImage(f); $('#ce-img').hidden = false; $('#ce-img').src = picked; $('#ce-url').value = '';
+  });
+  // auto-fill from the verified final line-ups
+  $('#ce-find').oninput = async e => {
+    luCache = luCache || await loadQ('lineups').catch(() => []);
+    const q = e.target.value.trim(); if (q.length < 2) return;
+    const hits = luCache.filter(l => (l.title || '').includes(q) || (l.teams?.[0]?.en || '').toLowerCase().includes(q.toLowerCase())).slice(0, 30);
+    $('#ce-match').innerHTML = `<option value="">— ${hits.length} نتيجة —</option>` + hits.map(l => `<option value="${esc(l.id)}">${esc(l.title)}</option>`).join('');
+  };
+  $('#ce-match').onchange = e => {
+    const l = (luCache || []).find(x => x.id === e.target.value); if (!l) return;
+    l.xi.forEach((p, k) => { const i = m.el.querySelector(`[data-n="${k}"]`); if (i) i.value = p.name; });
+    if (!$('#ce-title').value.trim()) $('#ce-title').value = l.title.replace(' — ', ' ');
+  };
+  $('#ce-reset') && ($('#ce-reset').onclick = async () => { const ed = (await db.getMeta('meenEdits')) || {}; delete ed[card.id]; await db.setMeta('meenEdits', ed); m.close(); toast('رجعت للأصل'); manageCards(); });
+  $('#ce-del') && ($('#ce-del').onclick = async () => { if (!(await confirmBox('حذف هالصورة؟', { danger: true, ok: 'حذف' }))) return; const list = ((await db.getMeta('meenCustom')) || []).filter(c => c.id !== card.id); await db.setMeta('meenCustom', list); if (card.img?.startsWith('local:')) await db.setMeta('meenImg:' + card.img.slice(6), null); m.close(); manageCards(); });
+  $('#ce-ok').onclick = async () => {
+    const title = $('#ce-title').value.trim(), names = [...m.el.querySelectorAll('[data-n]')].map(i => i.value.trim()).filter(Boolean);
+    if (!title) return toast('اكتب العنوان', 'bad');
+    if (names.length < 3) return toast('اكتب أسماء اللاعبين', 'bad');
+    if (card?.src === 'r') { const ed = (await db.getMeta('meenEdits')) || {}; ed[card.id] = { title, xi: names }; await db.setMeta('meenEdits', ed); }
+    else {
+      const id = card?.id || 'c-' + Date.now().toString(36);
+      let img = card?.img || '';
+      if (picked) { img = 'local:' + id; await db.setMeta('meenImg:' + id, picked); localImgs[img] = picked; }
+      else if ($('#ce-url').value.trim()) img = $('#ce-url').value.trim();
+      if (!img) return toast('حط صورة', 'bad');
+      const list = (await db.getMeta('meenCustom')) || [];
+      const i = list.findIndex(c => c.id === id), rec = { id, title, xi: names, img };
+      if (i >= 0) list[i] = rec; else list.push(rec);
+      await db.setMeta('meenCustom', list);
+    }
+    m.close(); toast('انحفظ ✓'); manageCards(); if (view.querySelector('#ph-priv')) drawPriv();
+  };
+}
+function shrinkImage(file, max = 1600) {
+  return new Promise((res, rej) => {
+    const im = new Image(); im.onload = () => {
+      const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      res(c.toDataURL('image/jpeg', .85)); URL.revokeObjectURL(im.src);
+    }; im.onerror = rej; im.src = URL.createObjectURL(file);
+  });
+}
 async function drawPriv() {
   const box = view.querySelector('#ph-priv'); if (!box) return;
   const cards = await privateCards();
-  if (cards) { box.innerHTML = `<span>🖼 صور «مين في الصورة» من ملفاتك: <b>${cards.length}</b> صورة جاهزة ✓</span><button class="btn sm ghost" id="pv-lock">قفل</button>`; box.querySelector('#pv-lock').onclick = async () => { await db.setMeta('meenKey', null); privCards = null; drawPriv(); }; return; }
-  box.innerHTML = `<span>🔐 صور «مين في الصورة» من ملفات ريمونتادا (خاصة فيك):</span><input id="pv-pass" type="password" inputmode="numeric" pattern="[0-9]*" placeholder="كلمة السر (أرقام)" autocomplete="off"><button class="btn sm primary" id="pv-ok">فتح</button>`;
+  const custom = (await db.getMeta('meenCustom')) || [];
+  if (cards) { box.innerHTML = `<span>🖼 صور «مين في الصورة»: <b>${cards.length + custom.length}</b> صورة جاهزة ✓</span><button class="btn sm" id="pv-man">✏️ الصور والأسماء</button><button class="btn sm ghost" id="pv-lock">قفل</button>`; box.querySelector('#pv-lock').onclick = async () => { await db.setMeta('meenKey', null); privCards = null; drawPriv(); }; box.querySelector('#pv-man').onclick = manageCards; return; }
+  box.innerHTML = `<button class="btn sm" id="pv-man">✏️ صوري (${custom.length})</button><span>🔐 صور «مين في الصورة» من ملفات ريمونتادا (خاصة فيك):</span><input id="pv-pass" type="password" inputmode="numeric" pattern="[0-9]*" placeholder="كلمة السر (أرقام)" autocomplete="off"><button class="btn sm primary" id="pv-ok">فتح</button>`;
+  box.querySelector('#pv-man').onclick = manageCards;
   box.querySelector('#pv-ok').onclick = async () => {
     const pass = box.querySelector('#pv-pass').value.trim(); if (!pass) return;
     try { const c = await decryptCards(pass); if (!c) throw 0; privCards = c; await db.setMeta('meenKey', pass); toast(`تم ✓ — ${c.length} صورة`); drawPriv(); }
@@ -231,12 +317,13 @@ async function newTurn() {
     const [x] = pick(list.filter(l => l.xi?.length === 11 && l.xi.filter(p => /[A-Za-z]/.test(p.name)).length <= 1)); st.used.push(x.id);
     const hide = shuffle(x.xi.map((_, k) => k).filter(k => x.xi[k].line !== 'GK')).slice(0, 2);
     st.q = { ...x, hide, res: {}, shown: false };
-  } else if (g === 'meen' && (await privateCards())?.length) {
+  } else if (g === 'meen' && (await allCards()).length) {
     const flagged = new Set(((await db.getMeta('qflags')) || []).filter(f => f.hide).map(f => f.id));
-    const cards = privCards.filter(c => !flagged.has(c.id));
-    let [x] = pick(cards); if (!x) { st.used = st.used.filter(id => !id.startsWith('r-')); [x] = shuffle(cards); }
+    const cards = (await allCards()).filter(c => !flagged.has(c.id) && c.xi?.filter(Boolean).length);
+    let [x] = pick(cards); if (!x) { const ids = new Set(cards.map(c => c.id)); st.used = st.used.filter(id => !ids.has(id)); [x] = shuffle(cards); }
     st.used.push(x.id);
-    st.q = { id: x.id, priv: true, title: x.title, xi: x.xi.map(n => ({ name: n })), img: driveImg(x.img), found: {}, wrong: [0, 0, 0], count: [0, 0, 0], peek: false, left: TURN_SECONDS };
+    st.q = { id: x.id, priv: true, title: x.title, xi: x.xi.filter(Boolean).map(n => ({ name: n })), img: x.imgUrl, found: {}, wrong: [0, 0, 0], count: [0, 0, 0], peek: false, left: TURN_SECONDS };
+    await resolveImg(x.imgUrl);
   } else if (g === 'meen') {
     // only matches that have a real team photo (the XI posing before kick-off)
     const tp = await teamPhotos();
@@ -352,8 +439,9 @@ function tashHTML() {
 // مين في التشكيلة
 function meenHTML() {
   const q = st.q;
+  if (q.priv && q.img?.startsWith('local:') && !(q.img in localImgs)) resolveImg(q.img).then(() => draw());
   if (q.priv) return `<div class="pt-card meen-priv"><div class="mp-top"><b class="lt">${esc(q.title)}</b>${q.reveal ? '' : `<span class="bk-time tt sm ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}</div>
-    <div class="mp-grid"><figure class="team-photo"><img src="${esc(q.img)}" alt="صورة الفريق" referrerpolicy="no-referrer"></figure>
+    <div class="mp-grid"><figure class="team-photo">${q.img ? `<img src="${esc(q.img.startsWith('local:') ? (localImgs[q.img] || '') : q.img)}" alt="صورة الفريق" referrerpolicy="no-referrer">` : ''}</figure>
     <div class="mp-names">${q.xi.map((p, k) => { const f = q.found[k]; return `<button class="mp-n ${f != null ? 'got' : ''}" style="${f != null ? `--c:${comp(f).color}` : ''}" data-mk="${k}">${f != null || q.reveal ? esc(p.name) : hostView() ? `<i>${esc(p.name)}</i>` : '؟'}</button>`; }).join('')}</div></div>${flagBtn()}</div>
     <p class="pt-hint">${st.comps.map((c, i) => `<span style="color:${c.color}">${esc(c.name)}: ${q.count[i]} ✓ ${q.wrong[i] >= 3 ? '❌ طلع' : '❤️'.repeat(3 - q.wrong[i])}</span>`).join(' · ')}</p>`;
   const ph = (q.photos || [])[q.pi || 0];
@@ -538,7 +626,7 @@ function tashSet(k, ok) { if (st.q.res[k]) return; st.q.res[k] = ok ? 'ok' : 'ba
 function meenMark(k) {
   const q = st.q; if (q.reveal || q.found[k] != null) return;
   q.found[k] = cur(); q.count[cur()]++; comp(cur()).score++; sfx('yes'); st.turn++; skipOut(); q.left = TURN_SECONDS;
-  if (Object.keys(q.found).length >= 11) { q.reveal = true; settleMeen(); }
+  if (Object.keys(q.found).length >= q.xi.length) { q.reveal = true; settleMeen(); }
   save(); draw();
 }
 const MEEN_LIVES = 3;

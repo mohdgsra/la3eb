@@ -775,3 +775,12 @@ body.pt-remote .pt-card .big{font-size:clamp(17px,3vh,28px)}
 .mp-n.got{border-color:var(--c);background:color-mix(in srgb,var(--c) 25%,#0a160f);color:#fff}
 .mp-n i{color:#b9a66a;font-style:normal}
 @media (orientation:portrait){.mp-grid{grid-template-columns:1fr;grid-template-rows:auto 1fr}.mp-names{grid-template-columns:1fr 1fr}.mp-grid .team-photo img{max-height:32vh}}
+.mc-head{display:flex;gap:8px;align-items:center;margin-bottom:8px}.mc-head input{flex:1}
+.mc-list{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
+.mc-row{display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;padding:6px;border:1px solid #2b4231;border-radius:10px}
+.mc-row img{width:90px;height:54px;object-fit:cover;border-radius:6px;background:#000}
+.mc-row b{display:block;font-size:14px}.mc-row small{color:var(--mut);font-size:11px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mc-edit{display:flex;flex-direction:column;gap:6px}.mc-edit label{font-size:12px;color:var(--mut)}
+.mc-edit .row{display:flex;gap:6px}.mc-edit .row input,.mc-edit .row select{flex:1;min-width:0}
+.ce-prev img{max-width:100%;max-height:30vh;border-radius:8px}
+.ce-xi{display:grid;grid-template-columns:1fr 1fr;gap:5px}
