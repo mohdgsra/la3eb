@@ -1,15 +1,15 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612191757';
-import * as db from './db.js?v=202612191757';
-import * as G from './game.js?v=202612191757';
-import * as repo from './repo.js?v=202612191757';
-import * as wd from './wikidata.js?v=202612191757';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191757';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191757';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191757';
-import * as room from './room.js?v=202612191757';
+import { esc, toast, shuffle } from './util.js?v=202612191837';
+import * as db from './db.js?v=202612191837';
+import * as G from './game.js?v=202612191837';
+import * as repo from './repo.js?v=202612191837';
+import * as wd from './wikidata.js?v=202612191837';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191837';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191837';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191837';
+import * as room from './room.js?v=202612191837';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -434,7 +434,7 @@ function kaweerHTML() {
   const q = st.q, pts = 6 - q.step;
   return `<div class="pt-card clues"><small class="muted">${q.solved != null || q.shown ? '' : `الدليل ${q.step} من 5 · الإجابة الحين تسوى ${pts} · <span class="bk-time tt ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}</small>
     <ol>${q.clues.map((c, k) => `<li class="${k < q.step || q.shown ? 'on' : ''}">${k < q.step || q.shown ? esc(c) : hostView() ? `<i class="hostonly">${esc(c)}</i>` : '…'}</li>`).join('')}</ol>
-    ${q.shown ? `<div class="ans on">اللاعب: <b>${esc(q.a)}</b>${q.solved != null ? ` — عرفه ${esc(comp(q.solved).name)} (+${q.won})` : ''}</div>` : hostView() ? `<div class="ans host">🤫 للمقدم: <b>${esc(q.a)}</b></div>` : ''}${flagBtn()}</div>
+    ${q.shown ? `<div class="ans on">اللاعب: <b>${esc(q.a)}</b>${q.solved != null ? ` — عرفه ${esc(comp(q.solved).name)} (+${q.won})` : ''}</div>` : hostView() || q.peek ? `<div class="ans host">🤫 للمقدم: <b>${esc(q.a)}</b></div>` : ''}${flagBtn()}</div>
     ${q.out.length && !q.shown ? `<p class="pt-hint">ممنوع يجاوب على هالدليل: ${q.out.map(i => esc(comp(i).name)).join('، ')}</p>` : ''}`;
 }
 // التشكيلة
@@ -522,7 +522,7 @@ function drawDock() {
     else hint = 'اختاروا من اللوحة';
   } else if (g === 'kaweer') {
     if (q.shown) b = `<button class="btn primary" data-a="next">التالي</button>`;
-    else b = `${q.step < 5 ? '<button class="btn" data-a="clue">الدليل التالي</button>' : '<button class="btn" data-a="reveal">كشف الجواب</button>'}${st.comps.map((c, i) => `<button class="btn" style="border-color:${c.color}" data-who="${i}" ${q.out.includes(i) ? 'disabled' : ''}>${esc(c.name)} جاوب</button>`).join('')}`;
+    else b = `${mode === 'local' ? `<button class="btn" data-a="peek" title="المقدم يشوف اسم اللاعب">${q.peek ? '🙈 خبّ' : '👁 اللاعب'}</button>` : ''}${q.step < 5 ? '<button class="btn" data-a="clue">الدليل التالي</button>' : '<button class="btn" data-a="reveal">كشف الجواب</button>'}${st.comps.map((c, i) => `<button class="btn" style="border-color:${c.color}" data-who="${i}" ${q.out.includes(i) ? 'disabled' : ''}>${esc(c.name)} جاوب</button>`).join('')}`;
   } else if (g === 'tashkela') {
     b = q.shown || Object.keys(q.res).length === 2 ? `<button class="btn primary" data-a="next">التالي</button>` : `<button class="btn" data-a="reveal">كشف</button>`;
     hint = q.shown ? '' : 'اضغط على «؟؟» لما يجاوب';
@@ -558,7 +558,7 @@ async function act(a) {
   if (a === 'menu') return menu();
   if (a === 'fs') return toggleFull();
   if (a === 'next') return nextTurn();
-  if (a === 'peek') { if (g === 'meen') q.peek = !q.peek; else q.shown = !q.shown; save(); return draw(); }
+  if (a === 'peek') { if (g === 'meen' || g === 'kaweer') q.peek = !q.peek; else q.shown = !q.shown; save(); return draw(); }
   if (a === 'skip') { stopTimer(); return newTurn(); }
   if (a === 'end') return finish();
   if (g === 'bank') {
@@ -578,7 +578,7 @@ async function act(a) {
     }
   }
   if (g === 'kaweer') {
-    if (a === 'clue') { q.step++; q.out = []; q.left = TURN_SECONDS; sfx('pick'); }
+    if (a === 'clue') { q.step++; q.out = []; q.peek = false; q.left = TURN_SECONDS; sfx('pick'); }
     if (a === 'reveal') { q.shown = true; q.step = 5; sfx('no'); }
   }
   if (g === 'tashkela' && a === 'reveal') { q.shown = true; }
