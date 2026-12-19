@@ -1,8 +1,8 @@
 // Phones join the game: the game screen opens a "room" (code + QR) and each competitor
 // answers from his own phone. Direct phone↔screen connection (WebRTC via PeerJS, free public
 // signalling server) — no accounts, no keys, nothing stored online.
-import { esc, toast } from './util.js?v=202612191854';
-import { modal } from './ui-common.js?v=202612191854';
+import { esc, toast } from './util.js?v=202612191900';
+import { modal } from './ui-common.js?v=202612191900';
 
 // Messages go through a free public relay — no accounts or keys. First choice: an MQTT broker over
 // secure websockets; if none answers (some networks block their ports) the ntfy.sh relay on the

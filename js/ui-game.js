@@ -1,13 +1,13 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle, timed } from './util.js?v=202612191854';
-import * as G from './game.js?v=202612191854';
-import * as repo from './repo.js?v=202612191854';
-import * as db from './db.js?v=202612191854';
-import { PRESET_CLUBS } from './clubs.js?v=202612191854';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612191854';
-import * as room from './room.js?v=202612191854';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191854';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191854';
+import { esc, toast, shuffle, timed } from './util.js?v=202612191900';
+import * as G from './game.js?v=202612191900';
+import * as repo from './repo.js?v=202612191900';
+import * as db from './db.js?v=202612191900';
+import { PRESET_CLUBS } from './clubs.js?v=202612191900';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612191900';
+import * as room from './room.js?v=202612191900';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191900';
+import { setSoundSink, modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191900';
 
 let ctx, game, lastTotals = null, busy = false;
 
@@ -15,7 +15,18 @@ let ctx, game, lastTotals = null, busy = false;
 // The phone runs the full game and sends the whole state after every change; the screen only draws it.
 let scr = null;   // { mode: 'display' | 'remote', r, code, kind, down, up, ping }
 const viewer = () => scr?.mode === 'display' && scr.joined;
-function scrPush() { if (scr?.mode === 'remote' && scr.ready) scr.r.pub(scr.up, { t: 'game', g: game }); }
+function scrPush() {
+  if (!scr || !game || scr.applying || !(scr.mode === 'remote' ? scr.ready : scr.joined)) return;
+  const j = JSON.stringify(game); if (j === scr.last) return; scr.last = j;
+  scr.r.pub(scr.mode === 'remote' ? scr.up : scr.down, { t: 'game', g: game });
+}
+// a change made on the other device: take it, without sending it back
+async function scrApply(g) {
+  const j = JSON.stringify(g); if (j === scr.last) return; scr.last = j;
+  game = g; ctx.setGame?.(game); await ctx.save(game);
+  if (game.status === 'finished') { location.hash = '#results'; return; }
+  if (document.getElementById('game')) { scr.applying = true; try { draw(); showPaused(); } finally { scr.applying = false; scr.last = JSON.stringify(game); } }
+}
 async function openScreen() {
   try {
     if (!scr) {
@@ -26,18 +37,17 @@ async function openScreen() {
       scr = { mode: 'display', r, code, kind: r.kind, down: room.T(code) + '-gd', up: room.T(code) + '-gu' };
       await r.sub(scr.up, async m => {
         if (!m || scr?.mode !== 'display') return;
-        if (m.t === 'hello') { r.pub(scr.down, { t: 'game', g: game }); return; }
+        if (m.t === 'sfx') { sfx(m.k); return; }
+        if (m.t === 'hello') { scr.last = JSON.stringify(game); r.pub(scr.down, { t: 'game', g: game }); return; }
         if (m.t === 'game' && m.g) {
-          if (!scr.joined) { scr.joined = true; stopTBTimer(); stopMusic(); document.body.classList.add('g-display'); document.querySelector('.modal .x')?.click(); toast('📱 جوال المقدم متصل — التحكم صار من الجوال'); }
-          game = m.g; ctx.setGame?.(game); await ctx.save(game);
-          if (game.status === 'finished') { location.hash = '#results'; return; }
-          draw();
+          if (!scr.joined) { scr.joined = true; stopTBTimer(); document.body.classList.add('g-display'); document.querySelector('.modal .x')?.click(); toast('📱 الجوال متصل — تقدر تتحكم من الجوال أو من هنا'); }
+          await scrApply(m.g);
         }
       });
     }
     const url = location.href.split('#')[0].split('?')[0] + `#game/r-${scr.code}${scr.kind === 'n' ? '-n' : ''}`;
     modal({ title: '📺 شاشة عرض', body: `<div class="invite"><div class="qr">${room.qrSVG(url, 230)}</div><div class="code">${scr.code}</div>
-      <p class="muted small">صوّر الباركود بجوال المقدم: الجوال يصير هو اللي يتحكم باللعبة، والشاشة هذي تعرضها بس. الأسماء اللي يدخلها المقدم ما تطلع على الشاشة إلا لما يكشفها.</p></div>` });
+      <p class="muted small">صوّر الباركود بجوال المقدم: تقدر تتحكم من الجوال أو من هالشاشة، وأي شي تسويه يطلع في الجهازين. أجوبة المتسابقين ما تطلع أسماؤها على الشاشة إلا لما تكشفها (تشوفها في الجوال).</p></div>` });
   } catch { toast('تعذّر فتح شاشة العرض — تأكد من الإنترنت', 'bad'); }
 }
 function closeScreen() {
@@ -52,11 +62,13 @@ async function mountRemoteGame(view, code) {
     const [c, kind] = code.split('-');
     const r = await room.relay(kind || 'm');
     scr = { mode: 'remote', r, code: c, down: room.T(c) + '-gd', up: room.T(c) + '-gu' };
+    setSoundSink(k => scr?.r.pub(scr.up, { t: 'sfx', k }));
     const base = ctx;
     ctx = { ...base, save: async g => { await base.save(g); scrPush(); } };
     await r.sub(scr.down, async m => {
-      if (!m || scr?.mode !== 'remote' || scr.ready || m.t !== 'game' || !m.g) return;
-      scr.ready = true; clearInterval(scr.ping);
+      if (!m || scr?.mode !== 'remote' || m.t !== 'game' || !m.g) return;
+      if (scr.ready) return scrApply(m.g);
+      scr.ready = true; clearInterval(scr.ping); scr.last = JSON.stringify(m.g);
       game = m.g; base.setGame(game); await base.save(game);
       if (game.status === 'finished') { location.hash = '#results'; return; }
       toast('✓ متصل — انته تتحكم باللعبة، والشاشة تعرضها');
@@ -72,7 +84,7 @@ async function mountRemoteGame(view, code) {
 export function mountGame(view, c, arg) {
   ctx = c;
   if (arg && /^r-\d{5}/.test(arg)) return mountRemoteGame(view, arg.slice(2));
-  if (scr?.mode === 'remote') { const s = scr; scr = null; clearInterval(s.ping); try { s.r.end(); } catch {} document.body.classList.remove('g-remote'); }
+  if (scr?.mode === 'remote') { setSoundSink(null); const s = scr; scr = null; clearInterval(s.ping); try { s.r.end(); } catch {} document.body.classList.remove('g-remote'); }
   game = ctx.getGame();
   if (!game) { location.hash = '#home'; return; }
   if (game.status === 'finished') { location.hash = '#results'; return; }
@@ -86,15 +98,15 @@ function startGameView(view) {
   view.innerHTML = `<div class="game" id="game"></div><div class="dock" id="dock"></div>`;
   preloadSounds();
   draw();
-  if (viewer()) return;
+  if (viewer()) { if (game.tiebreak && !game.tiebreak.done) tbRun(); return; }
   if (game.tiebreak && !game.tiebreak.done) { tbRun(); tbPrefetch(); } else autoPrompt();
 }
 export function unmountGame() {
-  if (scr?.mode === 'remote') { const s = scr; scr = null; clearInterval(s.ping); setTimeout(() => { try { s.r.end(); } catch {} }, 2000); document.body.classList.remove('g-remote'); }
+  if (scr?.mode === 'remote') { setSoundSink(null); const s = scr; scr = null; clearInterval(s.ping); setTimeout(() => { try { s.r.end(); } catch {} }, 2000); document.body.classList.remove('g-remote'); }
   document.body.classList.remove('in-game'); stopSounds(); stopMusic(); stopTBTimer(); document.querySelector('.paused')?.remove(); }
 
 const comp = i => game.competitors[i];
-const save = () => ctx.save(game);
+const save = () => { const p = ctx.save(game); scrPush(); return p; };
 const R = () => G.current(game);
 
 function avatarSrc(c) { return avSrc(c.avatar, c.color) || SIL(c.color); }
@@ -696,7 +708,11 @@ export function toggleFull() {
 }
 
 function togglePause() {
-  game.paused = !game.paused; save();
+  game.paused = !game.paused; save(); showPaused();
+}
+function showPaused() {
+  const on = !!document.querySelector('.paused');
+  if (on === !!game.paused) return;
   document.querySelector('.paused')?.remove();
   if (game.paused) {
     document.body.insertAdjacentHTML('beforeend', `<div class="paused"><div><b>اللعبة متوقفة مؤقتاً</b><p class="muted">النقاط محفوظة</p><button class="btn primary big" id="unpause">استئناف</button></div></div>`);
@@ -851,7 +867,6 @@ async function tbNewQuestion(replace = false) {
 
 let tbStep = null;
 function tbRun() {
-  if (viewer()) return;
   const q = curQ(); if (!q || q.revealed) return;
   stopTBTimer();
   const tick = () => {
@@ -868,7 +883,7 @@ function tbRun() {
   };
   tbStep = tick;
   if (q.shown === 0) tick();
-  if (timed()) tbTimer = setInterval(tick, STEP_MS);
+  if (timed() && !viewer()) tbTimer = setInterval(tick, STEP_MS);
 }
 
 function stepHTML(st, k, shown) {

@@ -872,14 +872,11 @@ body.pt-display .topnav{display:none!important}
 }
 
 /* main game on a display screen: the host plays from his phone, this screen only shows */
-body.g-display #dock{display:none}
-body.g-display #game{pointer-events:none}
 .g-scr-off{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:12px;right:auto;width:auto;z-index:60;opacity:.6}
 .g-scr-off:hover{opacity:1}
 
 /* the host's ☰ menu, also in the top bar next to the settings */
 .top-menu{display:none;flex:none;order:0;width:40px;height:40px;border-radius:12px;border:1px solid var(--neon2,#3a5);background:#c8ff3c1a;color:var(--neon,#c8ff3c);font-size:22px;line-height:1;cursor:pointer;font-family:inherit}
 body.in-game .top-menu{display:grid;place-items:center}
-body.g-display .top-menu{display:none}
 body.in-game .top-menu{margin-inline-start:auto}body.in-game .topnav{margin-inline-start:4px}
 @media (max-width:759px){ body.in-game .top-menu{width:34px;height:34px;font-size:19px} }

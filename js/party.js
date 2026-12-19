@@ -1,15 +1,15 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle, timed, setTimed } from './util.js?v=202612191854';
-import * as db from './db.js?v=202612191854';
-import * as G from './game.js?v=202612191854';
-import * as repo from './repo.js?v=202612191854';
-import * as wd from './wikidata.js?v=202612191854';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191854';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191854';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191854';
-import * as room from './room.js?v=202612191854';
+import { esc, toast, shuffle, timed, setTimed } from './util.js?v=202612191900';
+import * as db from './db.js?v=202612191900';
+import * as G from './game.js?v=202612191900';
+import * as repo from './repo.js?v=202612191900';
+import * as wd from './wikidata.js?v=202612191900';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191900';
+import { setSoundSink, logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191900';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191900';
+import * as room from './room.js?v=202612191900';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -110,7 +110,7 @@ async function openDisplay() {
 }
 function closeDisplay() { mode = 'local'; document.body.classList.remove('pt-display'); try { link?.r.end(); } catch {} link = null; draw(); }
 async function mountRemote(code) {
-  mode = 'remote'; st = null; document.body.classList.add('pt-remote');
+  mode = 'remote'; st = null; document.body.classList.add('pt-remote'); setSoundSink(() => {});
   view.innerHTML = `<div class="party-loading"><span class="spinner"></span> جاري الاتصال بشاشة العرض ${esc(code.split('-')[0])}…</div>`;
   try {
     await room.loadLibs();
@@ -174,14 +174,14 @@ export async function mountParty(v, arg) {
   view = v; stopTimer();
   document.body.classList.add('in-game');
   if (arg && /^r-\d{5}/.test(arg)) return mountRemote(arg.slice(2));
-  if (mode === 'remote') { mode = 'local'; document.body.classList.remove('pt-remote'); }
+  if (mode === 'remote') { mode = 'local'; document.body.classList.remove('pt-remote'); setSoundSink(null); }
   if (!arg) return drawHub();
   const saved = await db.getMeta('partyGame');
   if (arg === 'resume' && saved && !saved.over && GAMES[saved.game]) { st = saved; if (st.q?.xi) await preparePics(st.q); else await loadPics(); return draw(); }
   if (!GAMES[arg]) return drawHub();
   await startGame(arg);
 }
-export function unmountParty() { stopTimer(); stopMusic(); if (turnTimer) { clearInterval(turnTimer); turnTimer = null; } if (mode === 'remote') { clearInterval(link?.ping); try { link?.r.end(); } catch {} link = null; mode = 'local'; document.body.classList.remove('pt-remote'); } }
+export function unmountParty() { stopTimer(); stopMusic(); if (turnTimer) { clearInterval(turnTimer); turnTimer = null; } if (mode === 'remote') { clearInterval(link?.ping); try { link?.r.end(); } catch {} link = null; mode = 'local'; document.body.classList.remove('pt-remote'); setSoundSink(null); } }
 
 async function drawHub() {
   const saved = await db.getMeta('partyGame');
@@ -437,7 +437,7 @@ function kaweerHTML() {
   const q = st.q, pts = 6 - q.step;
   return `<div class="pt-card clues"><small class="muted">${q.solved != null || q.shown ? '' : `الدليل ${q.step} من 5 · الإجابة الحين تسوى ${pts}${timed() ? ` · <span class="bk-time tt ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>` : ''}`}</small>
     <ol>${q.clues.map((c, k) => `<li class="${k < q.step || q.shown ? 'on' : ''}">${k < q.step || q.shown ? esc(c) : hostView() ? `<i class="hostonly">${esc(c)}</i>` : '…'}</li>`).join('')}</ol>
-    ${q.shown ? `<div class="ans on">اللاعب: <b>${esc(q.a)}</b>${q.solved != null ? ` — عرفه ${esc(comp(q.solved).name)} (+${q.won})` : ''}</div>` : hostView() || q.peek ? `<div class="ans host">🤫 للمقدم: <b>${esc(q.a)}</b></div>` : ''}${!q.shown && !hostView() ? `<button class="btn sm pt-peek" data-peek>${q.peek ? '🙈 خبّ اسم اللاعب' : '👁 كشف اللاعب للمقدم'}</button>` : ''}${flagBtn()}</div>
+    ${q.shown ? `<div class="ans on">اللاعب: <b>${esc(q.a)}</b>${q.solved != null ? ` — عرفه ${esc(comp(q.solved).name)} (+${q.won})` : ''}</div>` : hostView() || q.peek ? `<div class="ans host">🤫 للمقدم: <b>${esc(q.a)}</b></div>` : ''}${!q.shown && mode === 'local' ? `<button class="btn sm pt-peek" data-peek>${q.peek ? '🙈 خبّ اسم اللاعب' : '👁 كشف اللاعب للمقدم'}</button>` : ''}${flagBtn()}</div>
     ${q.out.length && !q.shown ? `<p class="pt-hint">ممنوع يجاوب على هالدليل: ${q.out.map(i => esc(comp(i).name)).join('، ')}</p>` : ''}`;
 }
 // التشكيلة
@@ -525,7 +525,7 @@ function drawDock() {
     else hint = 'اختاروا من اللوحة';
   } else if (g === 'kaweer') {
     if (q.shown) b = `<button class="btn primary" data-a="next">التالي</button>`;
-    else b = `${!hostView() ? `<button class="btn" data-a="peek" title="المقدم يشوف اسم اللاعب">${q.peek ? '🙈 خبّ' : '👁 اللاعب'}</button>` : ''}${q.step < 5 ? '<button class="btn" data-a="clue">الدليل التالي</button>' : '<button class="btn" data-a="reveal">كشف الجواب</button>'}${st.comps.map((c, i) => `<button class="btn" style="border-color:${c.color}" data-who="${i}" ${q.out.includes(i) ? 'disabled' : ''}>${esc(c.name)} جاوب</button>`).join('')}`;
+    else b = `${mode === 'local' ? `<button class="btn" data-a="peek" title="المقدم يشوف اسم اللاعب">${q.peek ? '🙈 خبّ' : '👁 اللاعب'}</button>` : ''}${q.step < 5 ? '<button class="btn" data-a="clue">الدليل التالي</button>' : '<button class="btn" data-a="reveal">كشف الجواب</button>'}${st.comps.map((c, i) => `<button class="btn" style="border-color:${c.color}" data-who="${i}" ${q.out.includes(i) ? 'disabled' : ''}>${esc(c.name)} جاوب</button>`).join('')}`;
   } else if (g === 'tashkela') {
     b = q.shown || Object.keys(q.res).length === 2 ? `<button class="btn primary" data-a="next">التالي</button>` : `<button class="btn" data-a="reveal">كشف</button>`;
     hint = q.shown ? '' : 'اضغط على «؟؟» لما يجاوب';
@@ -536,7 +536,7 @@ function drawDock() {
     if (!q.opts) b = `<button class="btn primary" data-a="opts">عرض الخيارات الثلاثة</button>`;
     else if (q.picked != null) b = `<button class="btn primary" data-a="next">التالي</button>`;
   }
-  if (mode === 'display') { hint = link?.joined ? '📱 المقدم يتحكم من جواله' : '📺 شاشة عرض — صوّر الباركود بجوال المقدم'; b = `<button class="btn sm" data-a="qr">📱 الباركود</button>`; }
+  if (mode === 'display') { b = `<button class="btn sm" data-a="qr" title="باركود شاشة العرض">📱</button>` + b; if (!link?.joined && !hint) hint = '📺 شاشة عرض — صوّر الباركود بجوالك، أو تحكم من هنا'; }
   if (mode === 'remote') b = b.replace('👁 الجواب', '📺 اعرض الجواب').replace('🙈 إخفاء', '🙈 إخفاء من الشاشة').replace('👁 للمقدم', '');
   d.innerHTML = `<div class="in"><button class="btn sm ghost" data-a="menu" aria-label="لوحة التحكم">☰</button>${isStandalone() || mode === 'remote' ? '' : '<button class="btn sm ghost" data-a="fs" aria-label="ملء الشاشة">⛶</button>'}<span class="hint" data-fit="9">${esc(hint)}</span>${b}</div>`;
   d.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { const a = x.dataset.a; if (a === 'menu') return menu(); if (a === 'fs') return toggleFull(); if (a === 'qr') return openDisplay(); run('act', a); });

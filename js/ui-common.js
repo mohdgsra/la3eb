@@ -1,5 +1,5 @@
 // Shared screen pieces: modal, images with safe fallbacks, sounds, confetti.
-import { esc, initials } from './util.js?v=202612191854';
+import { esc, initials } from './util.js?v=202612191900';
 
 export const SIL = c => 'data:image/svg+xml;utf8,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><circle cx="50" cy="36" r="20" fill="${c || '#5a7a64'}"/><path d="M12 108c2-28 18-42 38-42s36 14 38 42z" fill="${c || '#5a7a64'}"/></svg>`);
@@ -164,7 +164,11 @@ function synth(kind) {
 }
 
 // play one game event with the host's chosen sound
+// on a phone that controls a display screen, sounds go to the screen instead of playing here
+let soundSink = null;
+export function setSoundSink(fn) { soundSink = fn; if (fn) stopMusic(); }
 export function sfx(kind, { force, id } = {}) {
+  if (soundSink && !force) return soundSink(kind);
   if (!soundOn && !force) return;
   if (!SOUND_LIB[kind]) return synth(kind);           // small UI sounds (pick)
   const f = id ? (SOUND_LIB[kind].find(x => x.id === id) || null) : chosen(kind);
@@ -281,6 +285,7 @@ export function setMusicOn(v) { try { localStorage.setItem('trio_music', v ? 'on
 const BASS = [55, 55, 65.4, 55, 49, 49, 58.3, 61.7];        // tense minor riff (A1 …)
 export function startMusic() {
   musicWanted = true;
+  if (soundSink) return;
   if (!musicOn() || !soundOn || musicTimer) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
