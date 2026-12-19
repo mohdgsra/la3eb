@@ -1,13 +1,13 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle, timed } from './util.js?v=202612191900';
-import * as G from './game.js?v=202612191900';
-import * as repo from './repo.js?v=202612191900';
-import * as db from './db.js?v=202612191900';
-import { PRESET_CLUBS } from './clubs.js?v=202612191900';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612191900';
-import * as room from './room.js?v=202612191900';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191900';
-import { setSoundSink, modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191900';
+import { esc, toast, shuffle, timed } from './util.js?v=202612191906';
+import * as G from './game.js?v=202612191906';
+import * as repo from './repo.js?v=202612191906';
+import * as db from './db.js?v=202612191906';
+import { PRESET_CLUBS } from './clubs.js?v=202612191906';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612191906';
+import * as room from './room.js?v=202612191906';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191906';
+import { pointsPanel, setSoundSink, modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191906';
 
 let ctx, game, lastTotals = null, busy = false;
 
@@ -987,3 +987,9 @@ async function randomClubs() {
   for (let k = 0; k < 3; k++) { r.clubs[k].club = prev[k]; draw(); sfx('pick'); await new Promise(res => setTimeout(res, 450)); }
   save(); draw();
 }
+
+window.addEventListener('la3eb-points', () => {
+  if (!game || !document.getElementById('game')) return;
+  const t = G.totals(game);
+  pointsPanel({ comps: game.competitors.map((c, i) => ({ name: c.name, color: c.color, score: t[i].score })), onAdd: (i, d) => { const c = game.competitors[i]; c.adjust = (c.adjust || 0) + d; sfx(d > 0 ? 'yes' : 'no'); save(); draw(); } });
+});

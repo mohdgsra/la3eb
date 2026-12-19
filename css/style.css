@@ -880,3 +880,10 @@ body.pt-display .topnav{display:none!important}
 body.in-game .top-menu{display:grid;place-items:center}
 body.in-game .top-menu{margin-inline-start:auto}body.in-game .topnav{margin-inline-start:4px}
 @media (max-width:759px){ body.in-game .top-menu{width:34px;height:34px;font-size:19px} }
+
+body.in-game .top-pts{margin-inline-start:auto;font-weight:900}
+body.in-game .top-pts ~ .top-menu{margin-inline-start:4px}
+.qp-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 10px;padding:8px 10px;margin:6px 0;border-radius:12px;border:2px solid var(--c);background:#0f2015}
+.qp-row b{color:var(--c);font-size:17px}.qp-s{font-size:24px;font-weight:900;color:var(--neon);direction:ltr}
+.qp-b{grid-column:1/-1;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.qp-b .btn{min-width:54px;font-size:17px}.qp-b input{width:80px;flex:1;min-width:60px}

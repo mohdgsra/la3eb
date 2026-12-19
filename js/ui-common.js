@@ -1,5 +1,5 @@
 // Shared screen pieces: modal, images with safe fallbacks, sounds, confetti.
-import { esc, initials } from './util.js?v=202612191900';
+import { esc, initials } from './util.js?v=202612191906';
 
 export const SIL = c => 'data:image/svg+xml;utf8,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><circle cx="50" cy="36" r="20" fill="${c || '#5a7a64'}"/><path d="M12 108c2-28 18-42 38-42s36 14 38 42z" fill="${c || '#5a7a64'}"/></svg>`);
@@ -325,3 +325,16 @@ export function stopMusic(keepWanted = false) {
   clearInterval(musicTimer); musicTimer = null;
   try { const g = musicGain; g.gain.cancelScheduledValues(actx.currentTime); g.gain.setValueAtTime(g.gain.value, actx.currentTime); g.gain.linearRampToValueAtTime(0, actx.currentTime + .4); setTimeout(() => g.disconnect(), 600); } catch {}
 }
+
+// quick points: + / − for any competitor or team (stays open; every press counts at once)
+export function pointsPanel({ comps, onAdd }) {
+  const row = (c, i) => `<div class="qp-row" style="--c:${c.color}"><b>${esc2(c.name)}</b><span class="qp-s" id="qp${i}">${c.score}</span>
+    <div class="qp-b"><button class="btn danger" data-d="-1" data-i="${i}">−١</button><button class="btn primary" data-d="1" data-i="${i}">+١</button>
+    <input type="number" inputmode="numeric" placeholder="عدد" id="qpn${i}"><button class="btn" data-n="${i}">+ / −</button></div></div>`;
+  const m = modal({ title: '± النقاط', body: `<p class="muted small">صح = +١ للي جاوب، غلط = −١ (لو تبي خصم). أو اكتب أي عدد (بالسالب للخصم).</p>${comps.map(row).join('')}` });
+  const add = (i, d) => { if (!d) return; onAdd(i, d); comps[i].score += d; const el = m.body.querySelector('#qp' + i); if (el) el.textContent = comps[i].score; };
+  m.body.querySelectorAll('[data-d]').forEach(b => b.onclick = () => add(+b.dataset.i, +b.dataset.d));
+  m.body.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { const inp = m.body.querySelector('#qpn' + b.dataset.n); add(+b.dataset.n, Math.trunc(+inp.value || 0)); inp.value = ''; });
+  return m;
+}
+const esc2 = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));

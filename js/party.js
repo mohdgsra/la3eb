@@ -1,15 +1,15 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle, timed, setTimed } from './util.js?v=202612191900';
-import * as db from './db.js?v=202612191900';
-import * as G from './game.js?v=202612191900';
-import * as repo from './repo.js?v=202612191900';
-import * as wd from './wikidata.js?v=202612191900';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191900';
-import { setSoundSink, logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191900';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191900';
-import * as room from './room.js?v=202612191900';
+import { esc, toast, shuffle, timed, setTimed } from './util.js?v=202612191906';
+import * as db from './db.js?v=202612191906';
+import * as G from './game.js?v=202612191906';
+import * as repo from './repo.js?v=202612191906';
+import * as wd from './wikidata.js?v=202612191906';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191906';
+import { pointsPanel, setSoundSink, logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191906';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191906';
+import * as room from './room.js?v=202612191906';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -338,7 +338,7 @@ async function newTurn() {
   const pick = (arr, n = 1) => shuffle(arr.filter(x => !used.has(x.id))).slice(0, n);
   if (g === 'bank') {
     const qs = pick(list, 14); qs.forEach(q => st.used.push(q.id));
-    st.q = { qs, i: 0, chain: 0, banked: 0, left: BANK_SECONDS, shown: false, done: false };
+    st.q = { qs, i: 0, chain: 0, banked: 0, left: BANK_SECONDS, shown: false, done: false, running: !timed() };
   } else if (g === 'risk') {
     // a board: 4 categories that each have all four levels
     const byCat = {};
@@ -519,7 +519,7 @@ function drawDock() {
   if (g === 'bank') {
     if (q.done) b = `<button class="btn primary" data-a="next">التالي</button>`;
     else if (!q.running) b = `<button class="btn primary" data-a="go">${timed() ? 'ابدأ الدقيقتين ⏱' : 'ابدأ الدور'}</button>`;
-    else b = `<button class="btn" data-a="peek">👁 الجواب</button><button class="btn warn" data-a="bank" ${q.chain ? '' : 'disabled'}>🏦 بنك</button><button class="btn danger" data-a="no">✗</button><button class="btn primary" data-a="yes">✓</button>${timed() ? '' : '<button class="btn" data-a="end">⏹ إنهاء الدور</button>'}`;
+    else b = `<button class="btn" data-a="peek">👁 الجواب</button><button class="btn warn" data-a="bank" ${q.chain ? '' : 'disabled'}>🏦 بنك</button><button class="btn danger" data-a="no">✗</button><button class="btn primary" data-a="yes">✓</button>${timed() ? '' : '<button class="btn" data-a="bankend">⏹ إنهاء الدور</button>'}`;
   } else if (g === 'risk') {
     if (q.sel) b = `<button class="btn" data-a="peek">👁 الجواب</button>${timed() ? '<button class="btn" data-a="time">⏱ +٣٠ ثانية</button>' : ''}<button class="btn danger" data-a="no">✗</button><button class="btn primary" data-a="yes">✓</button>`;
     else hint = 'اختاروا من اللوحة';
@@ -567,7 +567,7 @@ async function act(a) {
   if (a === 'end') return finish();
   if (g === 'bank') {
     if (a === 'go') { q.running = true; if (timed()) startBankTimer(); }
-    if (a === 'end') return bankEnd();
+    if (a === 'bankend') return bankEnd();
     if (a === 'yes') { q.chain = Math.min(q.chain + 1, BANK_CHAIN.length); sfx('yes'); q.i++; q.shown = false; if (q.i >= q.qs.length) return bankEnd(); }
     if (a === 'no') { q.chain = 0; sfx('no'); q.i++; q.shown = false; if (q.i >= q.qs.length) return bankEnd(); }
     if (a === 'bank') { q.banked += BANK_CHAIN[q.chain - 1]; q.chain = 0; sfx('pick'); }
@@ -746,6 +746,9 @@ const H = {
   fake: (k, v) => { st.q.fakes[k] = v; save(); if (mode === 'display') draw(); },
   photo: k => fetchPhoto(k), crest: i => fetchCrest(i), pics: () => fetchAllPhotos(),
   music: () => { setMusicOn(!musicOn()); draw(); },
+  addpt: (i, d) => { if (!st.comps[i]) return; st.comps[i].score += d; sfx(d > 0 ? 'yes' : 'no'); save(); draw(); },
   scores: v => { v.forEach((x, i) => { if (st.comps[i]) st.comps[i].score = x; }); save(); draw(); },
   flag: async f => { const list = (await db.getMeta('qflags')) || []; list.push(f); await db.setMeta('qflags', list); },
 };
+
+window.addEventListener('la3eb-points', () => { if (st && !st.over && view?.querySelector('.party')) pointsPanel({ comps: st.comps.map(c => ({ name: c.name, color: c.color, score: c.score })), onAdd: (i, d) => run('addpt', i, d) }); });

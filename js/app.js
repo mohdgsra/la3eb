@@ -1,18 +1,18 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate, timed, setTimed } from './util.js?v=202612191900';
-import * as db from './db.js?v=202612191900';
-import * as G from './game.js?v=202612191900';
-import * as wd from './wikidata.js?v=202612191900';
-import * as repo from './repo.js?v=202612191900';
-import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612191900';
-import { mountSolo, unmountSolo } from './solo.js?v=202612191900';
-import { mountJoin, unmountJoin } from './join.js?v=202612191900';
-import { mountParty, unmountParty } from './party.js?v=202612191900';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612191900';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612191900';
+import { esc, toast, fmtDate, timed, setTimed } from './util.js?v=202612191906';
+import * as db from './db.js?v=202612191906';
+import * as G from './game.js?v=202612191906';
+import * as wd from './wikidata.js?v=202612191906';
+import * as repo from './repo.js?v=202612191906';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612191906';
+import { mountSolo, unmountSolo } from './solo.js?v=202612191906';
+import { mountJoin, unmountJoin } from './join.js?v=202612191906';
+import { mountParty, unmountParty } from './party.js?v=202612191906';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612191906';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612191906';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612191900';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612191906';
 
 let game = null;
 const ctx = {
@@ -28,6 +28,7 @@ const view = document.getElementById('view');
 // same links as the bottom tabs, in the top bar (shown in-game, and always on tablets/laptops)
 const topnav = document.getElementById('topnav');
 if (topnav) topnav.innerHTML = document.getElementById('tabs').innerHTML;
+document.getElementById('top-pts')?.addEventListener('click', () => window.dispatchEvent(new Event('la3eb-points')));
 document.getElementById('top-menu')?.addEventListener('click', () => document.querySelector('#g-menu, #pdock [data-a="menu"]')?.click());
 async function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
