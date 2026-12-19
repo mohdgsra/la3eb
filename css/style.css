@@ -748,3 +748,5 @@ body.fit{bottom:auto;height:var(--app-h,100%);padding-bottom:var(--ios-bar,0px)}
 .ph-get{background:none;border:0;font-size:clamp(13px,2.2vh,18px);cursor:pointer;padding:0;line-height:1}
 .mh-get{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:1px dashed #5a7a62;border-radius:12px;padding:3px 6px;color:inherit;cursor:pointer;font-family:inherit}
 .mh-get span{font-size:11px;color:var(--amber)}
+.bk-time.sm{font-size:clamp(15px,2.4vh,22px);line-height:1}
+.party .dock .hint{min-width:0}

@@ -1,14 +1,14 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612190945';
-import * as db from './db.js?v=202612190945';
-import * as G from './game.js?v=202612190945';
-import * as repo from './repo.js?v=202612190945';
-import * as wd from './wikidata.js?v=202612190945';
-import { avatarSrc as avSrc } from './avatar.js?v=202612190945';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612190945';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612190945';
+import { esc, toast, shuffle } from './util.js?v=202612190947';
+import * as db from './db.js?v=202612190947';
+import * as G from './game.js?v=202612190947';
+import * as repo from './repo.js?v=202612190947';
+import * as wd from './wikidata.js?v=202612190947';
+import { avatarSrc as avSrc } from './avatar.js?v=202612190947';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612190947';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612190947';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -235,7 +235,7 @@ function tashHTML() {
 // مين في التشكيلة
 function meenHTML() {
   const q = st.q;
-  return `<div class="pt-card lineup"><b class="lt">${esc(q.title)} ${q.reveal ? '' : `<span class="bk-time tt ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}</b>${pitch(q.xi, (p, k) => {
+  return `<div class="pt-card lineup">${matchHead(q)}${q.reveal ? '' : `<span class="bk-time tt sm ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}${pitch(q.xi, (p, k) => {
     const f = q.found[k];
     return `<div class="pl ${f != null ? 'got' : 'hid'}" style="${f != null ? `--c:${comp(f).color}` : ''}" data-mk="${k}">${face(p, k, f != null || q.reveal) || '<span class="shirt"></span>'}<span class="nm">${f != null || q.reveal ? esc(p.name) : (q.peek ? `<i>${esc(p.name)}</i>` : '؟')}</span></div>`;
   })}${flagBtn()}</div>

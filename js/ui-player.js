@@ -1,10 +1,10 @@
 // Search page, player profile, database management.
-import { esc, fmtDate, year, ageFrom, toast, debounce, matchScore } from './util.js?v=202612190945';
-import * as repo from './repo.js?v=202612190945';
-import * as db from './db.js?v=202612190945';
-import { isOnline } from './wikidata.js?v=202612190945';
-import { attachPlayerSearch } from './ui-pickers.js?v=202612190945';
-import { modal, confirmBox, playerImg, logoImg } from './ui-common.js?v=202612190945';
+import { esc, fmtDate, year, ageFrom, toast, debounce, matchScore } from './util.js?v=202612190947';
+import * as repo from './repo.js?v=202612190947';
+import * as db from './db.js?v=202612190947';
+import { isOnline } from './wikidata.js?v=202612190947';
+import { attachPlayerSearch } from './ui-pickers.js?v=202612190947';
+import { modal, confirmBox, playerImg, logoImg } from './ui-common.js?v=202612190947';
 
 let ctx;
 const SEARCH_ICON = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>';
