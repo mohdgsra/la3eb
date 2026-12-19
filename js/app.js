@@ -1,18 +1,18 @@
 // App start, page routing, setup page, history, settings.
-import { esc, toast, fmtDate } from './util.js?v=202612191840';
-import * as db from './db.js?v=202612191840';
-import * as G from './game.js?v=202612191840';
-import * as wd from './wikidata.js?v=202612191840';
-import * as repo from './repo.js?v=202612191840';
-import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612191840';
-import { mountSolo, unmountSolo } from './solo.js?v=202612191840';
-import { mountJoin, unmountJoin } from './join.js?v=202612191840';
-import { mountParty, unmountParty } from './party.js?v=202612191840';
-import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612191840';
-import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612191840';
+import { esc, toast, fmtDate, timed, setTimed } from './util.js?v=202612191845';
+import * as db from './db.js?v=202612191845';
+import * as G from './game.js?v=202612191845';
+import * as wd from './wikidata.js?v=202612191845';
+import * as repo from './repo.js?v=202612191845';
+import { mountGame, unmountGame, mountResults } from './ui-game.js?v=202612191845';
+import { mountSolo, unmountSolo } from './solo.js?v=202612191845';
+import { mountJoin, unmountJoin } from './join.js?v=202612191845';
+import { mountParty, unmountParty } from './party.js?v=202612191845';
+import { mountSearch, mountProfile, mountDB } from './ui-player.js?v=202612191845';
+import { avatarSrc, randomSeed, animalOf } from './avatar.js?v=202612191845';
 // a seed whose animal differs from the ones already used
 function freshSeed(used) { const names = used.filter(v => v?.startsWith('gen:')).map(v => animalOf(+v.slice(4)).name); for (let i = 0; i < 50; i++) { const s = randomSeed(); if (!names.includes(animalOf(s).name)) return s; } return randomSeed(); }
-import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612191840';
+import { modal, confirmBox, SIL, setSound, isSound, stopConfetti, sfx, SOUND_EVENTS, SOUND_LIB, soundPick, setSoundPick, fitText, fitInput, stopSounds } from './ui-common.js?v=202612191845';
 
 let game = null;
 const ctx = {
@@ -25,13 +25,16 @@ const ctx = {
 
 const view = document.getElementById('view');
 
+// same links as the bottom tabs, in the top bar (shown in-game, and always on tablets/laptops)
+const topnav = document.getElementById('topnav');
+if (topnav) topnav.innerHTML = document.getElementById('tabs').innerHTML;
 async function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   const [page, arg] = h.split('/');
   unmountGame(); unmountSolo(); unmountJoin(); unmountParty(); stopConfetti(); document.getElementById('modal-root').innerHTML = '';
   document.body.classList.toggle('fit', ['home', 'setup', 'settings', 'game', 'results', 'solo', 'join', 'party'].includes(page));
   document.body.classList.remove('no-tabs');
-  document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === (page === 'player' ? 'search' : ['game', 'results', 'setup', 'solo', 'party'].includes(page) ? 'home' : page)));
+  document.querySelectorAll('.tabs a, .topnav a').forEach(a => a.classList.toggle('on', a.dataset.t === (page === 'player' ? 'search' : ['game', 'results', 'setup', 'solo', 'party'].includes(page) ? 'home' : page)));
   window.scrollTo(0, 0);
   if (page === 'game') return mountGame(view, ctx);
   if (page === 'solo') return mountSolo(view, arg);
@@ -118,6 +121,7 @@ async function mountSetup(tab) {
   const custom = ![5, 10, 15].includes(setup.rounds);
   const body = tab === 'rounds' ? `
     <div class="set-box"><h3>اختيار الأندية (اللعبة الأصلية)</h3><div class="rounds-chips" style="grid-template-columns:1fr 1fr"><button class="chip ${!setup.randomClubs ? 'on' : ''}" data-rc="0">كل متسابق يختار</button><button class="chip ${setup.randomClubs ? 'on' : ''}" data-rc="1">🎲 عشوائي</button></div></div>
+    <div class="set-box"><h3>⏱ الوقت</h3><div class="rounds-chips" style="grid-template-columns:1fr 1fr"><button class="chip ${!timed() ? 'on' : ''}" data-tm="0">بدون وقت</button><button class="chip ${timed() ? 'on' : ''}" data-tm="1">بوقت (عدّاد تنازلي)</button></div></div>
     <div class="set-box"><h3>طول الجمعة</h3><div class="rounds-chips len-chips">${LENGTHS.map(l => `<button class="chip ${setup.rounds === l.n ? 'on' : ''}" data-r="${l.n}"><b>${l.name}</b><small>${l.n} جولات</small></button>`).join('')}<button class="chip ${custom ? 'on' : ''}" data-r="c"><b>عدد آخر</b><small>${custom ? setup.rounds + ' جولة' : 'اختر الرقم'}</small></button></div>
       <input type="number" id="r-custom" min="1" max="100" value="${custom ? setup.rounds : 12}" style="margin-top:8px;${custom ? '' : 'display:none'}" inputmode="numeric" aria-label="عدد الجولات"></div>
     <div class="set-box"><h3>نظام النقاط</h3><div class="score-grid">
@@ -131,6 +135,7 @@ async function mountSetup(tab) {
     <div class="seg2"><button class="${tab !== 'rounds' ? 'on' : ''}" data-tab="mode">نمط اللعب</button><button class="${tab === 'rounds' ? 'on' : ''}" data-tab="rounds">الجولات والنقاط</button></div>
     <div class="page-body">${body}</div>
     <div class="page-foot"><a class="btn primary" href="#home">تم ✓</a></div></div>`;
+  view.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => { setTimed(b.dataset.tm === '1'); view.querySelectorAll('[data-tm]').forEach(x => x.classList.toggle('on', x === b)); });
   fitText(view);
   view.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { history.replaceState(null, '', '#setup/' + b.dataset.tab); mountSetup(b.dataset.tab); });
   view.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { setup.mode = b.dataset.mode; save(); view.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); });

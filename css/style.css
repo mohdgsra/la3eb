@@ -846,3 +846,27 @@ body.pt-remote .pt-card .big{font-size:clamp(17px,3vh,28px)}
 .pt-sc .s{direction:ltr;unicode-bidi:isolate}
 
 .pt-card .pt-peek{flex:none;align-self:center;border:1px dashed #e9c46a;color:#f5e6b0;background:#2a241055}
+
+/* top navigation: in-game on every device (the bottom tabs are hidden there), and always on tablets/laptops */
+.topnav{display:none;align-items:center;gap:4px;margin-inline-start:auto}
+.topnav a{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 7px;border-radius:10px;color:var(--mut);text-decoration:none;font-size:11px;line-height:1.1}
+.topnav a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.topnav a.on{color:var(--neon);background:#c8ff3c14}
+body.in-game .topnav,body.no-tabs .topnav{display:flex}
+body.in-game .topnav span,body.no-tabs .topnav span{display:none}
+@media (min-width:760px){
+  .topnav{display:flex}
+  .tabs{display:none!important}
+  body{padding-bottom:0}
+}
+@media (max-width:759px){ body.in-game .topbar .title-line .ln{display:none} }
+body.pt-display .topnav{display:none!important}
+@media (max-width:759px){
+  body.in-game .topbar,body.no-tabs .topbar{gap:6px;padding-inline:8px}
+  body.in-game .title-line,body.no-tabs .title-line{min-width:0;overflow:hidden;justify-content:flex-start}
+  body.in-game .topbar h1,body.no-tabs .topbar h1{font-size:17px}
+  body.in-game .topnav,body.no-tabs .topnav{gap:0}
+  body.in-game .topnav a,body.no-tabs .topnav a{padding:4px 5px}
+  body.in-game .topnav a svg,body.no-tabs .topnav a svg{width:20px;height:20px}
+  body.in-game .sync-dot,body.no-tabs .sync-dot{display:none}
+}

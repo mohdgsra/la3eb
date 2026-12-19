@@ -1,13 +1,13 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle } from './util.js?v=202612191840';
-import * as G from './game.js?v=202612191840';
-import * as repo from './repo.js?v=202612191840';
-import * as db from './db.js?v=202612191840';
-import { PRESET_CLUBS } from './clubs.js?v=202612191840';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612191840';
-import * as room from './room.js?v=202612191840';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191840';
-import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191840';
+import { esc, toast, shuffle, timed } from './util.js?v=202612191845';
+import * as G from './game.js?v=202612191845';
+import * as repo from './repo.js?v=202612191845';
+import * as db from './db.js?v=202612191845';
+import { PRESET_CLUBS } from './clubs.js?v=202612191845';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612191845';
+import * as room from './room.js?v=202612191845';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191845';
+import { modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191845';
 
 let ctx, game, lastTotals = null, busy = false;
 
@@ -772,6 +772,7 @@ async function tbNewQuestion(replace = false) {
   tbPrefetch(); // get the next one ready while this one plays
 }
 
+let tbStep = null;
 function tbRun() {
   const q = curQ(); if (!q || q.revealed) return;
   stopTBTimer();
@@ -787,8 +788,9 @@ function tbRun() {
     else drawTBDock();
     if (q2.shown >= q2.steps.length) stopTBTimer();
   };
+  tbStep = tick;
   if (q.shown === 0) tick();
-  tbTimer = setInterval(tick, STEP_MS);
+  if (timed()) tbTimer = setInterval(tick, STEP_MS);
 }
 
 function stepHTML(st, k, shown) {
@@ -805,7 +807,7 @@ function drawTB() {
   const t = G.totals(game);
   el.className = 'game tb';
   el.innerHTML = `
-    <div class="tb-head"><b data-fit="12">كسر التعادل: اعرف اللاعب من مسيرته</b><span data-fit="9">السؤال ${n} · أول من يفوز بسؤالين يفوز باللعبة · نادٍ جديد كل ٣ ثوانٍ</span></div>
+    <div class="tb-head"><b data-fit="12">كسر التعادل: اعرف اللاعب من مسيرته</b><span data-fit="9">السؤال ${n} · أول من يفوز بسؤالين يفوز باللعبة ${timed() ? ' · نادٍ جديد كل ٣ ثوانٍ' : ' · المقدم يكشف الأندية واحد واحد'}</span></div>
     <div class="tb-comps">${tb.comps.map(i => { const c = comp(i); const w = tb.wins[i]; return `<div class="tb-c" style="--c:${c.color}">
       <img src="${esc(avSrc(c.avatar, c.color) || SIL(c.color))}" alt=""><div class="tb-c-t"><b data-fit="9" data-fit-group="tbn">${esc(c.name)}</b><small>${t[i].score} نقطة</small></div>
       <span class="wins" aria-label="${w} من 2">${[0, 1].map(k => `<i class="${k < w ? 'on' : ''}"></i>`).join('')}</span></div>`; }).join('')}</div>
@@ -834,7 +836,7 @@ function drawTBDock(msg) {
   let hint, btns;
   if (msg) { hint = msg; btns = ''; }
   else if (!q) { hint = tb.qs.length ? 'جاهزون للسؤال التالي؟' : 'تعادل! الآن سؤال كسر التعادل'; btns = `<button class="btn" id="tb-host">✍️ المقدم يختار</button><button class="btn primary" id="tb-start">🎲 الكمبيوتر يختار</button>`; }
-  else if (!q.revealed) { hint = q.shown < q.steps.length ? `المحطة ${q.shown} من ${q.steps.length} — من يعرف اللاعب يقوله` : 'ظهرت المسيرة كاملة — من هو؟'; btns = `<button class="btn" id="tb-pause">${game.paused ? 'متابعة' : 'إيقاف'}</button><button class="btn primary" id="tb-reveal">كشف اللاعب</button>`; }
+  else if (!q.revealed) { hint = q.shown < q.steps.length ? `المحطة ${q.shown} من ${q.steps.length} — من يعرف اللاعب يقوله` : 'ظهرت المسيرة كاملة — من هو؟'; btns = `${timed() ? `<button class="btn" id="tb-pause">${game.paused ? 'متابعة' : 'إيقاف'}</button>` : q.shown < q.steps.length ? '<button class="btn" id="tb-next">المحطة التالية</button>' : ''}<button class="btn primary" id="tb-reveal">كشف اللاعب</button>`; }
   else { hint = 'من عرف اللاعب أولاً؟'; btns = tb.comps.map(i => `<button class="btn tb-win" style="--c:${comp(i).color}" data-w="${i}"><span data-fit="9" data-fit-group="tbw">${esc(comp(i).name)}</span></button>`).join('') + `<button class="btn ghost" data-w="-1">لا أحد</button>`; }
   const deciding = q && q.revealed;
   d.innerHTML = `<div class="in ${deciding ? 'decide-row' : ''}">${deciding ? '' : `<button class="btn sm ghost" id="g-menu" aria-label="قائمة المقدم">☰</button>${isStandalone() ? '' : `<button class="btn sm ghost" id="g-fs" aria-label="ملء الشاشة">⛶</button>`}`}<span class="hint" data-fit="9">${esc(hint)}</span>${btns}</div>`;
@@ -844,6 +846,7 @@ function drawTBDock(msg) {
   d.querySelector('#tb-host') && (d.querySelector('#tb-host').onclick = () => tbHostQuestion());
   d.querySelector('#tb-pause') && (d.querySelector('#tb-pause').onclick = () => { game.paused = !game.paused; save(); drawTBDock(); });
   d.querySelector('#tb-reveal') && (d.querySelector('#tb-reveal').onclick = () => { stopTBTimer(); const q2 = curQ(); q2.revealed = true; game.paused = false; save(); sfx('yes'); draw(); });
+  d.querySelector('#tb-next') && (d.querySelector('#tb-next').onclick = () => { if (tbStep) tbStep(); else tbRun(); });
   d.querySelectorAll('[data-w]').forEach(b => b.onclick = () => tbDecide(+b.dataset.w));
   fitText(d);
 }

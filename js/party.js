@@ -1,20 +1,20 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612191840';
-import * as db from './db.js?v=202612191840';
-import * as G from './game.js?v=202612191840';
-import * as repo from './repo.js?v=202612191840';
-import * as wd from './wikidata.js?v=202612191840';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191840';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191840';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191840';
-import * as room from './room.js?v=202612191840';
+import { esc, toast, shuffle, timed, setTimed } from './util.js?v=202612191845';
+import * as db from './db.js?v=202612191845';
+import * as G from './game.js?v=202612191845';
+import * as repo from './repo.js?v=202612191845';
+import * as wd from './wikidata.js?v=202612191845';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191845';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191845';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191845';
+import * as room from './room.js?v=202612191845';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
   risk: { name: 'ريسك', icon: '⚠️', desc: 'لوحة ٤ فئات × ٤ أسئلة (٥ / ١٠ / ٢٠ / ٤٠). كل متسابق يختار سؤاله.', file: 'risk' },
-  kaweer: { name: 'من اللاعب؟', icon: '🕵️', desc: '٥ أدلة تنكشف واحد واحد، ٣٠ ثانية لكل دليل. اللي يغلط يسكت لين الدليل الجاي، واللي يعرف بدري ياخذ نقاط أكثر.', file: 'kaweer' },
+  kaweer: { name: 'من اللاعب؟', icon: '🕵️', desc: '٥ أدلة تنكشف واحد واحد (ولو شغّلت الوقت: ٣٠ ثانية لكل دليل). اللي يغلط يسكت لين الدليل الجاي، واللي يعرف بدري ياخذ نقاط أكثر.', file: 'kaweer' },
   tashkela: { name: 'التشكيلة', icon: '📋', desc: 'تشكيلة مباراة مشهورة ناقص منها لاعبين. صح +١ وخطأ −١.', file: 'lineups' },
   ehbed: { name: 'اهبد صح', icon: '🎭', desc: 'سؤال رقمي. الباقين يكتبون إجابتين خطأ للتمويه، وصاحب الدور يختار من الثلاث.', file: 'ehbed' },
 };
@@ -190,6 +190,7 @@ async function drawHub() {
     ${saved && !saved.over && GAMES[saved.game] ? `<a class="panel resume" href="#party/resume"><div><b>لعبة جارية: ${esc(GAMES[saved.game].name)}</b><div class="muted small">${esc(saved.comps.map(c => `${c.name} ${c.score}`).join(' · '))}</div></div><span class="btn primary sm">استئناف</span></a>` : ''}
     <div class="ph-grid">${Object.entries(GAMES).map(([k, g]) => `<a class="ph-card" href="#party/${k}"><span class="ic">${g.icon}</span><b>${g.name}</b><small>${g.desc}</small></a>`).join('')}</div>
     <div class="ph-len"><span>طول الجمعة:</span>${Object.entries({ short: 'قصيرة', normal: 'الأنسب', long: 'طويلة' }).map(([k, n]) => `<button class="chip ${((saved?.len) || 'normal') === k ? 'on' : ''}" data-len="${k}">${n}</button>`).join('')}</div>
+    <div class="ph-len"><span>⏱ الوقت:</span><button class="chip" data-tm="0">بدون وقت</button><button class="chip" data-tm="1">بوقت</button></div>
     <div class="ph-len"><span>عدد المتسابقين أو الفرق:</span>${Array.from({ length: G.MAX_COMPS - G.MIN_COMPS + 1 }, (_, k) => k + G.MIN_COMPS).map(n => `<button class="chip" data-cnt="${n}">${n}</button>`).join('')}</div>
     <p class="muted small">📺 <b>شاشة عرض:</b> داخل أي لعبة اضغط ☰ ← «شاشة عرض»، وصوّر الباركود بجوال المقدم: الأسئلة تطلع على الشاشة والأجوبة عندك بالجوال، وما يطلع الجواب على الشاشة إلا لما تضغط «📺 اعرض الجواب».</p>
     <p class="muted small">الأسماء والصور نفسها اللي في الصفحة الرئيسية. أي معلومة تشوفها غلط، اضغط «⚠️ بلّغ عن خطأ» وتنحفظ في الإعدادات ← قاعدة البيانات.</p></div>`;
@@ -198,6 +199,8 @@ async function drawHub() {
   const setup = (await db.getMeta('setup')) || { names: [], avatars: [] };
   const markCnt = () => view.querySelectorAll('[data-cnt]').forEach(x => x.classList.toggle('on', +x.dataset.cnt === (setup.count || 3)));
   markCnt();
+  const markTm = () => view.querySelectorAll('[data-tm]').forEach(x => x.classList.toggle('on', (x.dataset.tm === '1') === timed()));
+  markTm(); view.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => { setTimed(b.dataset.tm === '1'); markTm(); });
   view.querySelectorAll('[data-cnt]').forEach(b => b.onclick = async () => { setup.count = +b.dataset.cnt; await db.setMeta('setup', setup); markCnt(); });
 }
 // ---------- manage «مين في الصورة» cards: edit names/titles, add a team photo with its XI ----------
@@ -410,10 +413,10 @@ function bankHTML() {
   const q = st.q, item = q.qs[q.i];
   const nextVal = BANK_CHAIN[Math.min(q.chain, BANK_CHAIN.length - 1)];
   return `<div class="bank-top"><div class="bk-chain">${BANK_CHAIN.map((v, k) => `<span class="${k < q.chain ? 'on' : ''} ${k === q.chain ? 'next' : ''}">${v}</span>`).join('')}</div>
-      <div class="bk-time ${q.left <= 15 ? 'low' : ''}">⏱ ${Math.floor(q.left / 60)}:${String(q.left % 60).padStart(2, '0')}</div>
+      ${timed() ? `<div class="bk-time ${q.left <= 15 ? 'low' : ''}">⏱ ${Math.floor(q.left / 60)}:${String(q.left % 60).padStart(2, '0')}</div>` : ''}
       <div class="bk-bank">🏦 <b>${q.banked}</b><small>محفوظ</small></div></div>
     ${q.done ? `<div class="pt-card done"><p>انتهى دور ${esc(comp(cur()).name)}: حفظ <b>${q.banked}</b> ${q.banked === 1 ? 'نقطة' : 'نقاط'}</p></div>`
-      : !q.running ? `<div class="pt-card"><p class="big">دور <b style="color:${comp(cur()).color}">${esc(comp(cur()).name)}</b></p><p class="muted">دقيقتين، وأسئلة ورا بعض. قل «بنك» قبل السؤال عشان تحفظ السلسلة (الحين تسوى ${q.chain ? BANK_CHAIN[q.chain - 1] : 0}).</p></div>`
+      : !q.running ? `<div class="pt-card"><p class="big">دور <b style="color:${comp(cur()).color}">${esc(comp(cur()).name)}</b></p><p class="muted">${timed() ? 'دقيقتين' : 'بدون وقت — المقدم ينهي الدور'}، وأسئلة ورا بعض. قل «بنك» قبل السؤال عشان تحفظ السلسلة (الحين تسوى ${q.chain ? BANK_CHAIN[q.chain - 1] : 0}).</p></div>`
       : `<div class="pt-card q"><small class="muted">سؤال ${q.i + 1} · الإجابة الصحيحة الجاية تسوى ${nextVal}</small><p class="big" data-fit="14">${esc(item.q)}</p>
         ${ansLine(q.shown, item.a)}${flagBtn()}</div>`}`;
 }
@@ -422,7 +425,7 @@ function riskHTML() {
   const q = st.q;
   if (q.sel) {
     const t = q.board[q.sel[0]].tiles[q.sel[1]];
-    return `<div class="pt-card q"><small class="muted">${esc(q.board[q.sel[0]].cat)} · ${t.pts} نقطة · دور ${esc(comp(cur()).name)}</small><span class="bk-time rk-time ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left ?? 45}</span><p class="big" data-fit="14">${esc(t.q)}</p>
+    return `<div class="pt-card q"><small class="muted">${esc(q.board[q.sel[0]].cat)} · ${t.pts} نقطة · دور ${esc(comp(cur()).name)}</small>${timed() ? `<span class="bk-time rk-time ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left ?? 45}</span>` : ''}<p class="big" data-fit="14">${esc(t.q)}</p>
       ${ansLine(q.shown, t.a)}${flagBtn()}</div>`;
   }
   return `<div class="risk-board">${q.board.map((c, ci) => `<div class="rk-col"><div class="rk-cat" data-fit="9">${esc(c.cat)}</div>${c.tiles.map((t, ti) =>
@@ -432,7 +435,7 @@ function riskHTML() {
 // من اللاعب؟
 function kaweerHTML() {
   const q = st.q, pts = 6 - q.step;
-  return `<div class="pt-card clues"><small class="muted">${q.solved != null || q.shown ? '' : `الدليل ${q.step} من 5 · الإجابة الحين تسوى ${pts} · <span class="bk-time tt ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}</small>
+  return `<div class="pt-card clues"><small class="muted">${q.solved != null || q.shown ? '' : `الدليل ${q.step} من 5 · الإجابة الحين تسوى ${pts}${timed() ? ` · <span class="bk-time tt ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>` : ''}`}</small>
     <ol>${q.clues.map((c, k) => `<li class="${k < q.step || q.shown ? 'on' : ''}">${k < q.step || q.shown ? esc(c) : hostView() ? `<i class="hostonly">${esc(c)}</i>` : '…'}</li>`).join('')}</ol>
     ${q.shown ? `<div class="ans on">اللاعب: <b>${esc(q.a)}</b>${q.solved != null ? ` — عرفه ${esc(comp(q.solved).name)} (+${q.won})` : ''}</div>` : hostView() || q.peek ? `<div class="ans host">🤫 للمقدم: <b>${esc(q.a)}</b></div>` : ''}${!q.shown && !hostView() ? `<button class="btn sm pt-peek" data-peek>${q.peek ? '🙈 خبّ اسم اللاعب' : '👁 كشف اللاعب للمقدم'}</button>` : ''}${flagBtn()}</div>
     ${q.out.length && !q.shown ? `<p class="pt-hint">ممنوع يجاوب على هالدليل: ${q.out.map(i => esc(comp(i).name)).join('، ')}</p>` : ''}`;
@@ -515,10 +518,10 @@ function drawDock() {
   let hint = '', b = '';
   if (g === 'bank') {
     if (q.done) b = `<button class="btn primary" data-a="next">التالي</button>`;
-    else if (!q.running) b = `<button class="btn primary" data-a="go">ابدأ الدقيقتين ⏱</button>`;
-    else b = `<button class="btn" data-a="peek">👁 الجواب</button><button class="btn warn" data-a="bank" ${q.chain ? '' : 'disabled'}>🏦 بنك</button><button class="btn danger" data-a="no">✗</button><button class="btn primary" data-a="yes">✓</button>`;
+    else if (!q.running) b = `<button class="btn primary" data-a="go">${timed() ? 'ابدأ الدقيقتين ⏱' : 'ابدأ الدور'}</button>`;
+    else b = `<button class="btn" data-a="peek">👁 الجواب</button><button class="btn warn" data-a="bank" ${q.chain ? '' : 'disabled'}>🏦 بنك</button><button class="btn danger" data-a="no">✗</button><button class="btn primary" data-a="yes">✓</button>${timed() ? '' : '<button class="btn" data-a="end">⏹ إنهاء الدور</button>'}`;
   } else if (g === 'risk') {
-    if (q.sel) b = `<button class="btn" data-a="peek">👁 الجواب</button><button class="btn" data-a="time">⏱ +٣٠ ثانية</button><button class="btn danger" data-a="no">✗</button><button class="btn primary" data-a="yes">✓</button>`;
+    if (q.sel) b = `<button class="btn" data-a="peek">👁 الجواب</button>${timed() ? '<button class="btn" data-a="time">⏱ +٣٠ ثانية</button>' : ''}<button class="btn danger" data-a="no">✗</button><button class="btn primary" data-a="yes">✓</button>`;
     else hint = 'اختاروا من اللوحة';
   } else if (g === 'kaweer') {
     if (q.shown) b = `<button class="btn primary" data-a="next">التالي</button>`;
@@ -563,7 +566,8 @@ async function act(a) {
   if (a === 'skip') { stopTimer(); return newTurn(); }
   if (a === 'end') return finish();
   if (g === 'bank') {
-    if (a === 'go') { q.running = true; startBankTimer(); }
+    if (a === 'go') { q.running = true; if (timed()) startBankTimer(); }
+    if (a === 'end') return bankEnd();
     if (a === 'yes') { q.chain = Math.min(q.chain + 1, BANK_CHAIN.length); sfx('yes'); q.i++; q.shown = false; if (q.i >= q.qs.length) return bankEnd(); }
     if (a === 'no') { q.chain = 0; sfx('no'); q.i++; q.shown = false; if (q.i >= q.qs.length) return bankEnd(); }
     if (a === 'bank') { q.banked += BANK_CHAIN[q.chain - 1]; q.chain = 0; sfx('pick'); }
@@ -608,6 +612,7 @@ function startBankTimer() {
 const TURN_SECONDS = 30;
 let turnTimer = null;
 function startTurnTimer() {
+  if (!timed()) return;
   if (turnTimer) return;
   turnTimer = setInterval(() => {
     const q = st.q, g = st.game;
@@ -621,6 +626,7 @@ function startTurnTimer() {
   }, 1000);
 }
 function startQTimer() {
+  if (!timed()) return;
   stopTimer();
   timer = setInterval(() => {
     const q = st.q; if (!q || st.game !== 'risk' || !q.sel) return stopTimer();
@@ -732,7 +738,7 @@ const H = {
   act: a => act(a),
   again: () => startGame(st.game),
   pi: () => { st.q.pi = ((st.q.pi || 0) + 1) % (st.q.photos?.length || 1); save(); draw(); },
-  tile: (ci, ti) => { if (!st.q.board?.[ci]?.tiles[ti] || st.q.board[ci].tiles[ti].open) return; st.q.sel = [ci, ti]; st.q.shown = false; st.q.left = 45; startQTimer(); save(); draw(); },
+  tile: (ci, ti) => { if (!st.q.board?.[ci]?.tiles[ti] || st.q.board[ci].tiles[ti].open) return; st.q.sel = [ci, ti]; st.q.shown = false; st.q.left = 45; if (timed()) startQTimer(); save(); draw(); },
   tash: (k, ok) => tashSet(k, ok),
   kaweer: (i, ok) => kaweerSet(i, ok),
   meen: k => meenMark(k),

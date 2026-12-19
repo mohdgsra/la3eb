@@ -110,3 +110,7 @@ export function toast(msg, kind = '') {
   el.textContent = msg; el.className = 'show ' + kind;
   clearTimeout(toastT); toastT = setTimeout(() => el.className = '', 3200);
 }
+
+// countdowns are off unless the host turns them on («⏱ الوقت» in the settings)
+export function timed() { try { return localStorage.getItem('la3eb-timed') === '1'; } catch { return false; } }
+export function setTimed(on) { try { localStorage.setItem('la3eb-timed', on ? '1' : '0'); } catch {} }
