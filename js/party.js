@@ -1,15 +1,15 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612191006';
-import * as db from './db.js?v=202612191006';
-import * as G from './game.js?v=202612191006';
-import * as repo from './repo.js?v=202612191006';
-import * as wd from './wikidata.js?v=202612191006';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191006';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191006';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191006';
-import * as room from './room.js?v=202612191006';
+import { esc, toast, shuffle } from './util.js?v=202612191013';
+import * as db from './db.js?v=202612191013';
+import * as G from './game.js?v=202612191013';
+import * as repo from './repo.js?v=202612191013';
+import * as wd from './wikidata.js?v=202612191013';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191013';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191013';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191013';
+import * as room from './room.js?v=202612191013';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -32,6 +32,23 @@ const save = () => { bcast(); return mode === 'remote' ? null : db.setMeta('part
 const comp = i => st.comps[i];
 const cur = () => st.turn % st.comps.length;
 
+// «مين في الصورة» team photos from the host's own Remontada files: the card list is kept encrypted
+// in the site and opens only with the host's passcode (saved on this device). Images load from his Drive.
+let privCards = null;
+async function decryptCards(pass) {
+  const r = await fetch('data/q/meen-r.json', { cache: 'no-cache' }); if (!r.ok) return null;
+  const e = await r.json(), u = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: u(e.salt), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u(e.iv) }, key, u(e.ct))));
+}
+async function privateCards() {
+  if (privCards) return privCards;
+  const pass = await db.getMeta('meenKey'); if (!pass) return null;
+  try { privCards = await decryptCards(pass); } catch { privCards = null; }
+  return privCards;
+}
+const driveImg = (id, w = 1600) => `https://lh3.googleusercontent.com/d/${id}=w${w}`;
 let tpCache = null;
 async function teamPhotos() {
   if (tpCache) return tpCache;
@@ -160,10 +177,23 @@ async function drawHub() {
     ${saved && !saved.over ? `<a class="panel resume" href="#party/resume"><div><b>لعبة جارية: ${esc(GAMES[saved.game].name)}</b><div class="muted small">${esc(saved.comps.map(c => `${c.name} ${c.score}`).join(' · '))}</div></div><span class="btn primary sm">استئناف</span></a>` : ''}
     <div class="ph-grid">${Object.entries(GAMES).map(([k, g]) => `<a class="ph-card" href="#party/${k}"><span class="ic">${g.icon}</span><b>${g.name}</b><small>${g.desc}</small></a>`).join('')}</div>
     <div class="ph-len"><span>طول الجمعة:</span>${Object.entries({ short: 'قصيرة', normal: 'الأنسب', long: 'طويلة' }).map(([k, n]) => `<button class="chip ${((saved?.len) || 'normal') === k ? 'on' : ''}" data-len="${k}">${n}</button>`).join('')}</div>
+    <div class="ph-priv" id="ph-priv"></div>
     <p class="muted small">📺 <b>شاشة عرض:</b> داخل أي لعبة اضغط ☰ ← «شاشة عرض»، وصوّر الباركود بجوال المقدم: الأسئلة تطلع على الشاشة والأجوبة عندك بالجوال، وما يطلع الجواب على الشاشة إلا لما تضغط «📺 اعرض الجواب».</p>
     <p class="muted small">المتسابقين نفسهم اللي في الصفحة الرئيسية. أي معلومة تشوفها غلط، اضغط «⚠️ بلّغ عن خطأ» وتنحفظ في الإعدادات ← قاعدة البيانات.</p></div>`;
   view.querySelectorAll('[data-len]').forEach(b => b.onclick = async () => { await db.setMeta('partyLen', b.dataset.len); view.querySelectorAll('[data-len]').forEach(x => x.classList.toggle('on', x === b)); });
   const len = await db.getMeta('partyLen'); if (len) view.querySelectorAll('[data-len]').forEach(x => x.classList.toggle('on', x.dataset.len === len));
+  drawPriv();
+}
+async function drawPriv() {
+  const box = view.querySelector('#ph-priv'); if (!box) return;
+  const cards = await privateCards();
+  if (cards) { box.innerHTML = `<span>🖼 صور «مين في الصورة» من ملفاتك: <b>${cards.length}</b> صورة جاهزة ✓</span><button class="btn sm ghost" id="pv-lock">قفل</button>`; box.querySelector('#pv-lock').onclick = async () => { await db.setMeta('meenKey', null); privCards = null; drawPriv(); }; return; }
+  box.innerHTML = `<span>🔐 صور «مين في الصورة» من ملفات ريمونتادا (خاصة فيك):</span><input id="pv-pass" type="password" placeholder="كلمة السر" autocomplete="off"><button class="btn sm primary" id="pv-ok">فتح</button>`;
+  box.querySelector('#pv-ok').onclick = async () => {
+    const pass = box.querySelector('#pv-pass').value.trim(); if (!pass) return;
+    try { const c = await decryptCards(pass); if (!c) throw 0; privCards = c; await db.setMeta('meenKey', pass); toast(`تم ✓ — ${c.length} صورة`); drawPriv(); }
+    catch { toast('كلمة السر غلط', 'bad'); }
+  };
 }
 
 async function startGame(game) {
@@ -201,6 +231,12 @@ async function newTurn() {
     const [x] = pick(list.filter(l => l.xi?.length === 11 && l.xi.filter(p => /[A-Za-z]/.test(p.name)).length <= 1)); st.used.push(x.id);
     const hide = shuffle(x.xi.map((_, k) => k).filter(k => x.xi[k].line !== 'GK')).slice(0, 2);
     st.q = { ...x, hide, res: {}, shown: false };
+  } else if (g === 'meen' && (await privateCards())?.length) {
+    const flagged = new Set(((await db.getMeta('qflags')) || []).filter(f => f.hide).map(f => f.id));
+    const cards = privCards.filter(c => !flagged.has(c.id));
+    let [x] = pick(cards); if (!x) { st.used = st.used.filter(id => !id.startsWith('r-')); [x] = shuffle(cards); }
+    st.used.push(x.id);
+    st.q = { id: x.id, priv: true, title: x.title, xi: x.xi.map(n => ({ name: n })), img: driveImg(x.img), found: {}, wrong: [0, 0, 0], count: [0, 0, 0], peek: false, left: TURN_SECONDS };
   } else if (g === 'meen') {
     // only matches that have a real team photo (the XI posing before kick-off)
     const tp = await teamPhotos();
@@ -316,6 +352,10 @@ function tashHTML() {
 // مين في التشكيلة
 function meenHTML() {
   const q = st.q;
+  if (q.priv) return `<div class="pt-card meen-priv"><div class="mp-top"><b class="lt">${esc(q.title)}</b>${q.reveal ? '' : `<span class="bk-time tt sm ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}</div>
+    <div class="mp-grid"><figure class="team-photo"><img src="${esc(q.img)}" alt="صورة الفريق" referrerpolicy="no-referrer"></figure>
+    <div class="mp-names">${q.xi.map((p, k) => { const f = q.found[k]; return `<button class="mp-n ${f != null ? 'got' : ''}" style="${f != null ? `--c:${comp(f).color}` : ''}" data-mk="${k}">${f != null || q.reveal ? esc(p.name) : hostView() ? `<i>${esc(p.name)}</i>` : '؟'}</button>`; }).join('')}</div></div>${flagBtn()}</div>
+    <p class="pt-hint">${st.comps.map((c, i) => `<span style="color:${c.color}">${esc(c.name)}: ${q.count[i]} ✓ ${q.wrong[i] >= 3 ? '❌ طلع' : '❤️'.repeat(3 - q.wrong[i])}</span>`).join(' · ')}</p>`;
   const ph = (q.photos || [])[q.pi || 0];
   return `<div class="pt-card lineup meen-wrap">${matchHead(q)}<div class="meen-grid ${ph ? '' : 'nophoto'}">${ph ? `<figure class="team-photo"><img src="${esc(ph.url)}" alt="صورة الفريق" referrerpolicy="no-referrer"><figcaption>${(q.photos.length > 1) ? `<button class="btn sm ghost" data-pi>🖼 صورة ثانية (${(q.pi || 0) + 1}/${q.photos.length})</button>` : ''}<a href="${esc(ph.page)}" target="_blank" rel="noopener">المصدر: ويكيميديا كومنز</a></figcaption></figure>` : ''}<div class="meen-pitch">${q.reveal ? '' : `<span class="bk-time tt sm ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}${pitch(q.xi, (p, k) => {
     const f = q.found[k];

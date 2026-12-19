@@ -764,3 +764,14 @@ body.pt-remote .pt-card .big{font-size:clamp(17px,3vh,28px)}
 .meen-pitch .pl .shirt{width:clamp(24px,4.2vh,40px);height:clamp(24px,4.2vh,40px)}
 @media (orientation:portrait){.meen-grid{grid-template-columns:1fr;grid-template-rows:auto 1fr}.team-photo img{max-height:28vh}}
 .meen-grid.nophoto{grid-template-columns:1fr;grid-template-rows:1fr}
+.ph-priv{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px;border:1px dashed #5a7a62;border-radius:12px;font-size:13px}
+.ph-priv input{width:140px}
+.meen-priv{justify-content:flex-start;gap:6px}
+.mp-top{flex:none;display:flex;gap:10px;align-items:center;justify-content:center}
+.mp-grid{flex:1;min-height:0;width:100%;display:grid;grid-template-columns:3fr 1.2fr;gap:10px}
+.mp-grid .team-photo img{max-height:100%}
+.mp-names{display:grid;grid-template-columns:1fr;gap:5px;align-content:center;min-height:0}
+.mp-n{border-radius:10px;border:2px solid #2f6b3c;background:#0f2015;color:#cfe8d5;font-family:inherit;font-weight:800;font-size:clamp(12px,2vh,17px);padding:4px 6px;cursor:pointer;min-height:0}
+.mp-n.got{border-color:var(--c);background:color-mix(in srgb,var(--c) 25%,#0a160f);color:#fff}
+.mp-n i{color:#b9a66a;font-style:normal}
+@media (orientation:portrait){.mp-grid{grid-template-columns:1fr;grid-template-rows:auto 1fr}.mp-names{grid-template-columns:1fr 1fr}.mp-grid .team-photo img{max-height:32vh}}
