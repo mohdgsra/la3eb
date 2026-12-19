@@ -844,3 +844,5 @@ body.pt-remote .pt-card .big{font-size:clamp(17px,3vh,28px)}
   body.fit main:has(.party:not(.end)) > .dock{position:sticky;bottom:0;z-index:5}
 }
 .pt-sc .s{direction:ltr;unicode-bidi:isolate}
+
+.pt-card .pt-peek{flex:none;align-self:center;border:1px dashed #e9c46a;color:#f5e6b0;background:#2a241055}
