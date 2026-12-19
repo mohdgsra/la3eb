@@ -1,12 +1,12 @@
 // Solo challenge: three random clubs, name a player who played for all three.
 // Every correct answer adds to the streak; a wrong answer ends the run.
-import { esc, toast } from './util.js?v=202612191019';
-import * as repo from './repo.js?v=202612191019';
-import * as db from './db.js?v=202612191019';
-import { PRESET_CLUBS } from './clubs.js?v=202612191019';
-import { pickPlayer } from './ui-pickers.js?v=202612191019';
-import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds , startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191019';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191019';
+import { esc, toast } from './util.js?v=202612191023';
+import * as repo from './repo.js?v=202612191023';
+import * as db from './db.js?v=202612191023';
+import { PRESET_CLUBS } from './clubs.js?v=202612191023';
+import { pickPlayer } from './ui-pickers.js?v=202612191023';
+import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds , startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191023';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191023';
 
 const SKIPS = 3;            // «تغيير الأندية» per run
 const LIVES = 3;            // wrong answers allowed in «أكبر عدد»

@@ -809,3 +809,7 @@ body.pt-remote .pt-card .big{font-size:clamp(17px,3vh,28px)}
   .mp-n{padding:0 6px;gap:5px}.mp-n .nm{font-size:clamp(11px,1.7vh,15px)}
 }
 .pt-sc .lives{white-space:nowrap;letter-spacing:-2px;font-size:9px}
+.sl-row{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid #2b4231;border-radius:10px}
+.sl-row b{font-size:14px}.sl-row small{color:var(--mut);font-size:11px;line-height:1.5}
+.sl-row .row{display:flex;gap:6px}.sl-row .row input{flex:1;min-width:0}
+.mc-head{flex-wrap:wrap}

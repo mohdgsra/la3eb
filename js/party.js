@@ -1,15 +1,15 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612191019';
-import * as db from './db.js?v=202612191019';
-import * as G from './game.js?v=202612191019';
-import * as repo from './repo.js?v=202612191019';
-import * as wd from './wikidata.js?v=202612191019';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191019';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191019';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191019';
-import * as room from './room.js?v=202612191019';
+import { esc, toast, shuffle } from './util.js?v=202612191023';
+import * as db from './db.js?v=202612191023';
+import * as G from './game.js?v=202612191023';
+import * as repo from './repo.js?v=202612191023';
+import * as wd from './wikidata.js?v=202612191023';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191023';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191023';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191023';
+import * as room from './room.js?v=202612191023';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -202,11 +202,12 @@ async function drawHub() {
 let luCache = null;
 async function manageCards() {
   const cards = await allCards();
-  const m = modal({ title: '✏️ صور «مين في الصورة»', body: `<div class="mc-head"><button class="btn primary sm" id="mc-new">➕ صورة فريق جديدة</button><input id="mc-q" placeholder="بحث…"></div>
+  const m = modal({ title: '✏️ صور «مين في الصورة»', body: `<div class="mc-head"><button class="btn primary sm" id="mc-slots">📋 بطاقات جاهزة تنتظر صورة</button><button class="btn sm" id="mc-new">➕ صورة فريق جديدة</button><input id="mc-q" placeholder="بحث…"></div>
     <div class="mc-list">${cards.map(c => `<div class="mc-row" data-t="${esc(c.title)}"><img src="${esc(c.imgUrl?.startsWith('local:') ? '' : (c.imgUrl || '').replace(/=w\d+$/, '=w240'))}" data-local="${esc(c.imgUrl?.startsWith('local:') ? c.imgUrl : '')}" alt="" referrerpolicy="no-referrer"><div><b>${esc(c.title)}</b><small>${esc(c.xi.filter(Boolean).join('، '))}</small></div><button class="btn sm" data-ed="${esc(c.id)}">تعديل</button></div>`).join('') || '<p class="muted">ما فيه صور. افتح صور ريمونتادا بكلمة السر أو أضف صورة.</p>'}</div>` });
   m.body.querySelectorAll('img[data-local]').forEach(async im => { if (im.dataset.local) im.src = await resolveImg(im.dataset.local); });
   m.body.querySelector('#mc-q').oninput = e => { const q = e.target.value.trim(); m.body.querySelectorAll('.mc-row').forEach(r => r.style.display = !q || r.dataset.t.includes(q) || r.textContent.includes(q) ? '' : 'none'); };
   m.body.querySelector('#mc-new').onclick = () => { m.close(); editCard(null); };
+  m.body.querySelector('#mc-slots').onclick = () => { m.close(); readySlots(); };
   m.body.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { m.close(); editCard(cards.find(c => c.id === b.dataset.ed)); });
 }
 async function editCard(card) {
@@ -258,6 +259,23 @@ async function editCard(card) {
     }
     m.close(); toast('انحفظ ✓'); manageCards(); if (view.querySelector('#ph-priv')) drawPriv();
   };
+}
+// ready cards (verified XI from the finals line-ups): the host only adds a picture link
+async function readySlots() {
+  const r = await fetch('data/q/meen-slots.json', { cache: 'no-cache' }); const slots = r.ok ? await r.json() : [];
+  const have = new Set(((await db.getMeta('meenCustom')) || []).map(c => c.id));
+  const open = slots.filter(x => !have.has(x.id));
+  const g = q => 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q);
+  const m = modal({ title: `📋 بطاقات جاهزة (${open.length})`, body: `<p class="muted small">الأسماء جاهزة. اضغط «🔎 جوجل»، اختر صورة الفريق، انسخ رابط الصورة والصقه، ثم «حفظ».</p><input id="sl-q" placeholder="بحث… (فريق أو سنة)">
+    <div class="mc-list">${open.map(x => `<div class="sl-row" data-t="${esc(x.title)}"><b>${esc(x.title)}</b><small>${esc(x.xi.join('، '))}</small>
+      <div class="row"><a class="btn sm" href="${esc(g(x.q))}" target="_blank" rel="noopener">🔎 جوجل</a><input placeholder="الصق رابط الصورة هنا" data-u="${esc(x.id)}"><button class="btn sm primary" data-sv="${esc(x.id)}">حفظ</button></div></div>`).join('')}</div>` });
+  m.body.querySelector('#sl-q').oninput = e => { const q = e.target.value.trim(); m.body.querySelectorAll('.sl-row').forEach(r => r.style.display = !q || r.dataset.t.includes(q) ? '' : 'none'); };
+  m.body.querySelectorAll('[data-sv]').forEach(b => b.onclick = async () => {
+    const x = open.find(s => s.id === b.dataset.sv), u = m.body.querySelector(`[data-u="${CSS.escape(x.id)}"]`).value.trim();
+    if (!/^https?:\/\//.test(u)) return toast('الصق رابط صورة يبدأ بـ https', 'bad');
+    const list = (await db.getMeta('meenCustom')) || []; list.push({ id: x.id, title: x.title, xi: x.xi, img: u });
+    await db.setMeta('meenCustom', list); b.closest('.sl-row').remove(); toast('انحفظت ✓ ودخلت اللعبة');
+  });
 }
 function shrinkImage(file, max = 1600) {
   return new Promise((res, rej) => {
