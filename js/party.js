@@ -1,20 +1,20 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612190825';
-import * as db from './db.js?v=202612190825';
-import * as G from './game.js?v=202612190825';
-import * as repo from './repo.js?v=202612190825';
-import { avatarSrc as avSrc } from './avatar.js?v=202612190825';
-import { modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612190825';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612190825';
+import { esc, toast, shuffle } from './util.js?v=202612190942';
+import * as db from './db.js?v=202612190942';
+import * as G from './game.js?v=202612190942';
+import * as repo from './repo.js?v=202612190942';
+import { avatarSrc as avSrc } from './avatar.js?v=202612190942';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612190942';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612190942';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
   risk: { name: 'ريسك', icon: '⚠️', desc: 'لوحة ٤ فئات × ٤ أسئلة (٥ / ١٠ / ٢٠ / ٤٠). كل متسابق يختار سؤاله.', file: 'risk' },
-  kaweer: { name: 'من اللاعب؟', icon: '🕵️', desc: '٥ أدلة تنكشف واحد واحد. اللي يعرف بدري ياخذ نقاط أكثر.', file: 'kaweer' },
+  kaweer: { name: 'من اللاعب؟', icon: '🕵️', desc: '٥ أدلة تنكشف واحد واحد، ٣٠ ثانية لكل دليل. اللي يغلط يسكت لين الدليل الجاي، واللي يعرف بدري ياخذ نقاط أكثر.', file: 'kaweer' },
   tashkela: { name: 'التشكيلة', icon: '📋', desc: 'تشكيلة مباراة مشهورة ناقص منها لاعبين. صح +١ وخطأ −١.', file: 'lineups' },
-  meen: { name: 'مين في التشكيلة', icon: '👥', desc: 'تشكيلة كاملة مخفية. كل واحد يسمّي لاعب بدوره، وأكثر واحد يجيب صح ياخذ الجولة.', file: 'lineups' },
+  meen: { name: 'مين في الصورة', icon: '👥', desc: 'تشكيلة كاملة. كل واحد بدوره يسمّي لاعب خلال ٣٠ ثانية — اللي يغلط أو يخلص وقته يطلع. كل لاعب صح = نقطة.', file: 'lineups' },
   ehbed: { name: 'اهبد صح', icon: '🎭', desc: 'سؤال رقمي. الباقين يكتبون إجابتين خطأ للتمويه، وصاحب الدور يختار من الثلاث.', file: 'ehbed' },
 };
 const BANK_CHAIN = [1, 2, 4, 6, 8, 10];
@@ -45,7 +45,7 @@ export async function mountParty(v, arg) {
   if (!GAMES[arg]) return drawHub();
   await startGame(arg);
 }
-export function unmountParty() { stopTimer(); stopMusic(); }
+export function unmountParty() { stopTimer(); stopMusic(); if (turnTimer) { clearInterval(turnTimer); turnTimer = null; } }
 
 async function drawHub() {
   const saved = await db.getMeta('partyGame');
@@ -89,14 +89,14 @@ async function newTurn() {
     st.q = { board: cats.map(c => ({ cat: c, tiles: [5, 10, 20, 40].map(p => { const x = shuffle(byCat[c][p])[0]; st.used.push(x.id); return { ...x, open: false, by: null }; }) })), sel: null, shown: false };
   } else if (g === 'kaweer') {
     const [x] = pick(list); st.used.push(x.id);
-    st.q = { ...x, step: 1, out: [], solved: null, shown: false };
+    st.q = { ...x, step: 1, out: [], solved: null, shown: false, left: TURN_SECONDS };
   } else if (g === 'tashkela') {
     const [x] = pick(list.filter(l => l.xi?.length === 11 && l.xi.filter(p => /[A-Za-z]/.test(p.name)).length <= 1)); st.used.push(x.id);
     const hide = shuffle(x.xi.map((_, k) => k).filter(k => x.xi[k].line !== 'GK')).slice(0, 2);
     st.q = { ...x, hide, res: {}, shown: false };
   } else if (g === 'meen') {
     const [x] = pick(list.filter(l => l.xi?.length === 11 && l.xi.filter(p => /[A-Za-z]/.test(p.name)).length <= 1)); st.used.push(x.id);
-    st.q = { ...x, found: {}, wrong: [0, 0, 0], count: [0, 0, 0], peek: false };
+    st.q = { ...x, found: {}, wrong: [0, 0, 0], count: [0, 0, 0], peek: false, left: TURN_SECONDS };
   } else if (g === 'ehbed') {
     const [x] = pick(list); st.used.push(x.id);
     st.q = { ...x, fakes: ['', ''], opts: null, picked: null };
@@ -125,6 +125,7 @@ function draw() {
   drawDock();
   fitText(view);
   if (['bank'].includes(st.game) ? st.q.running : !st.q.shown) startMusic(); else stopMusic();
+  if ((st.game === 'meen' && !st.q.reveal) || (st.game === 'kaweer' && !st.q.shown)) startTurnTimer();
 }
 
 const flagBtn = () => `<button class="pt-flag" data-flag title="بلّغ عن خطأ في هذا السؤال">⚠️ بلّغ عن خطأ</button>`;
@@ -156,7 +157,7 @@ function riskHTML() {
 // من اللاعب؟
 function kaweerHTML() {
   const q = st.q, pts = 6 - q.step;
-  return `<div class="pt-card clues"><small class="muted">${q.solved != null || q.shown ? '' : `الدليل ${q.step} من 5 · الإجابة الحين تسوى ${pts}`}</small>
+  return `<div class="pt-card clues"><small class="muted">${q.solved != null || q.shown ? '' : `الدليل ${q.step} من 5 · الإجابة الحين تسوى ${pts} · <span class="bk-time tt ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}</small>
     <ol>${q.clues.map((c, k) => `<li class="${k < q.step || q.shown ? 'on' : ''}">${k < q.step || q.shown ? esc(c) : '…'}</li>`).join('')}</ol>
     ${q.shown ? `<div class="ans on">اللاعب: <b>${esc(q.a)}</b>${q.solved != null ? ` — عرفه ${esc(comp(q.solved).name)} (+${q.won})` : ''}</div>` : ''}${flagBtn()}</div>
     ${q.out.length && !q.shown ? `<p class="pt-hint">ممنوع يجاوب على هالدليل: ${q.out.map(i => esc(comp(i).name)).join('، ')}</p>` : ''}`;
@@ -166,9 +167,20 @@ const LINES = ['FWD', 'MID', 'DEF', 'GK'];
 function pitch(xi, cell) {
   return `<div class="pitch">${LINES.map(L => { const row = xi.map((p, k) => ({ p, k })).filter(x => x.p.line === L); return row.length ? `<div class="prow">${row.map(x => cell(x.p, x.k)).join('')}</div>` : ''; }).join('')}</div>`;
 }
+const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const cleanTeam = n => (n || '').replace(/^نادي\s+/, '').replace(/\s+لكرة القدم$/, '').replace(/^منتخب\s+(.+)$/, 'منتخب $1');
+const fmtDate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${+m[3]} ${AR_MONTHS[+m[2] - 1]} ${m[1]}م` : ''; };
+// match header: both crests, the competition's logo and the date
+function matchHead(q) {
+  if (!q.teams) return `<b class="lt">${esc(q.title)}</b>`;
+  const [a, b] = q.teams, c = q.comp || {};
+  return `<div class="mh"><div class="mh-t me">${logoImg({ logo: a.logo, ar: a.name }, 44)}<b>${esc(cleanTeam(a.name))}</b><small>التشكيلة المطلوبة</small></div>
+    <div class="mh-c">${c.logo ? logoImg({ logo: c.logo, ar: c.name }, 40) : ''}<b>${esc(c.name || q.match || '')}</b><small>${esc(fmtDate(q.date) || (q.match || '').match(/\d{4}/)?.[0] || '')}</small></div>
+    <div class="mh-t">${logoImg({ logo: b.logo, ar: b.name }, 44)}<b>${esc(cleanTeam(b.name))}</b><small>الخصم</small></div></div>`;
+}
 function tashHTML() {
   const q = st.q;
-  return `<div class="pt-card lineup"><b class="lt">${esc(q.title)}</b>${pitch(q.xi, (p, k) => {
+  return `<div class="pt-card lineup">${matchHead(q)}${pitch(q.xi, (p, k) => {
     const h = q.hide.includes(k), r = q.res[k];
     return `<div class="pl ${h ? 'hid' : ''} ${r ? 'r-' + r : ''}" ${h && !r ? `data-hid="${k}"` : ''}><span class="shirt">${h ? (r || q.shown ? '' : '؟') : ''}</span><span class="nm">${h && !r && !q.shown ? '؟؟' : esc(p.name)}</span></div>`;
   })}${flagBtn()}</div><p class="pt-hint">دور <b style="color:${comp(cur()).color}">${esc(comp(cur()).name)}</b>: مين الناقصين؟ ${q.shown ? '' : '(المقدم يضغط على اللاعب: صح أو خطأ)'}</p>`;
@@ -176,11 +188,11 @@ function tashHTML() {
 // مين في التشكيلة
 function meenHTML() {
   const q = st.q;
-  return `<div class="pt-card lineup"><b class="lt">${esc(q.title)}</b>${pitch(q.xi, (p, k) => {
+  return `<div class="pt-card lineup"><b class="lt">${esc(q.title)} ${q.reveal ? '' : `<span class="bk-time tt ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}</b>${pitch(q.xi, (p, k) => {
     const f = q.found[k];
     return `<div class="pl ${f != null ? 'got' : 'hid'}" style="${f != null ? `--c:${comp(f).color}` : ''}" data-mk="${k}"><span class="shirt"></span><span class="nm">${f != null || q.reveal ? esc(p.name) : (q.peek ? `<i>${esc(p.name)}</i>` : '؟')}</span></div>`;
   })}${flagBtn()}</div>
-  <p class="pt-hint">${st.comps.map((c, i) => `<span style="color:${c.color}">${esc(c.name)}: ${q.count[i]} ✓ ${'✗'.repeat(q.wrong[i])}</span>`).join(' · ')}</p>`;
+  <p class="pt-hint">${st.comps.map((c, i) => `<span style="color:${c.color}">${esc(c.name)}: ${q.count[i]} ✓${q.wrong[i] ? ' ❌ طلع' : ''}</span>`).join(' · ')}</p>`;
 }
 // اهبد صح
 function ehbedHTML() {
@@ -220,7 +232,7 @@ function drawDock() {
     b = q.shown || Object.keys(q.res).length === 2 ? `<button class="btn primary" data-a="next">التالي</button>` : `<button class="btn" data-a="reveal">كشف</button>`;
     hint = q.shown ? '' : 'اضغط على «؟؟» لما يجاوب';
   } else if (g === 'meen') {
-    b = q.reveal ? `<button class="btn primary" data-a="next">التالي</button>` : `<button class="btn" data-a="peek">${q.peek ? '🙈 إخفاء' : '👁 للمقدم'}</button><button class="btn danger" data-a="wrong">✗ ${esc(comp(cur()).name)} غلط</button><button class="btn" data-a="reveal">كشف الكل</button>`;
+    b = q.reveal ? `<button class="btn primary" data-a="next">التالي</button>` : `<button class="btn" data-a="peek">${q.peek ? '🙈 إخفاء' : '👁 للمقدم'}</button><button class="btn danger" data-a="wrong">✗ ${esc(comp(cur()).name)} غلط / ما جاوب</button><button class="btn" data-a="reveal">كشف الكل</button>`;
     hint = q.reveal ? '' : `دور ${comp(cur()).name}: يسمّي لاعب — اضغط عليه لو صح`;
   } else if (g === 'ehbed') {
     if (!q.opts) b = `<button class="btn primary" data-a="opts">عرض الخيارات الثلاثة</button>`;
@@ -264,12 +276,12 @@ async function act(a) {
     }
   }
   if (g === 'kaweer') {
-    if (a === 'clue') { q.step++; q.out = []; sfx('pick'); }
+    if (a === 'clue') { q.step++; q.out = []; q.left = TURN_SECONDS; sfx('pick'); }
     if (a === 'reveal') { q.shown = true; q.step = 5; sfx('no'); }
   }
   if (g === 'tashkela' && a === 'reveal') { q.shown = true; }
   if (g === 'meen') {
-    if (a === 'wrong') { q.wrong[cur()]++; sfx('no'); st.turn++; skipOut(); }
+    if (a === 'wrong') { meenOut(); return; }
     if (a === 'reveal') { q.reveal = true; settleMeen(); }
   }
   if (g === 'ehbed' && a === 'opts') {
@@ -288,6 +300,21 @@ function startBankTimer() {
     q.left--; if (q.left <= 0) { q.left = 0; sfx('no'); return bankEnd(); }
     const t = view.querySelector('.bk-time'); if (t) { t.textContent = `⏱ ${Math.floor(q.left / 60)}:${String(q.left % 60).padStart(2, '0')}`; t.classList.toggle('low', q.left <= 15); }
     if (q.left % 10 === 0) save();
+  }, 1000);
+}
+const TURN_SECONDS = 30;
+let turnTimer = null;
+function startTurnTimer() {
+  if (turnTimer) return;
+  turnTimer = setInterval(() => {
+    const q = st.q, g = st.game;
+    if (!q || !view || !(g === 'meen' && !q.reveal || g === 'kaweer' && !q.shown) || document.querySelector('.modal')) { if (!q || (g !== 'meen' && g !== 'kaweer')) { clearInterval(turnTimer); turnTimer = null; } return; }
+    q.left = Math.max(0, (q.left ?? TURN_SECONDS) - 1);
+    const t = view.querySelector('.tt'); if (t) { t.textContent = `⏱ ${q.left}`; t.classList.toggle('low', q.left <= 10); }
+    if (q.left === 0) {
+      if (g === 'meen') meenOut();
+      else { sfx('no'); toast('خلص وقت الدليل ⏱ — الدليل التالي', 'bad'); if (q.step < 5) { q.step++; q.out = []; q.left = TURN_SECONDS; } else q.shown = true; save(); draw(); }
+    }
   }, 1000);
 }
 function startQTimer() {
@@ -333,16 +360,15 @@ function tashMark(k) {
 // مين في التشكيلة
 function meenMark(k) {
   const q = st.q; if (q.reveal || q.found[k] != null) return;
-  q.found[k] = cur(); q.count[cur()]++; sfx('yes'); st.turn++; skipOut();
+  q.found[k] = cur(); q.count[cur()]++; comp(cur()).score++; sfx('yes'); st.turn++; skipOut(); q.left = TURN_SECONDS;
   if (Object.keys(q.found).length >= 11) { q.reveal = true; settleMeen(); }
   save(); draw();
 }
-function skipOut() { const q = st.q; let n = 0; while (q.wrong[cur()] >= 3 && n++ < 3) st.turn++; if (q.wrong.every(w => w >= 3)) { q.reveal = true; settleMeen(); } }
+function skipOut() { const q = st.q; let n = 0; while (q.wrong[cur()] >= 1 && n++ < 3) st.turn++; if (q.wrong.every(w => w >= 1)) { q.reveal = true; settleMeen(); } }
+function meenOut() { const q = st.q; q.wrong[cur()] = 1; sfx('no'); toast(`${comp(cur()).name} طلع ❌`, 'bad'); st.turn++; skipOut(); q.left = TURN_SECONDS; save(); draw(); }
 function settleMeen() {
   const q = st.q; if (q.settled) return; q.settled = true;
-  const max = Math.max(...q.count); if (max <= 0) return;
-  q.count.forEach((c, i) => { if (c === max) comp(i).score += 1; });
-  sfx('treble');
+  if (Math.max(...q.count) > 0) sfx('treble');
 }
 // اهبد صح
 function ehbedPick(k) {
