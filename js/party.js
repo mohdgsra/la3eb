@@ -1,15 +1,15 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612191017';
-import * as db from './db.js?v=202612191017';
-import * as G from './game.js?v=202612191017';
-import * as repo from './repo.js?v=202612191017';
-import * as wd from './wikidata.js?v=202612191017';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191017';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191017';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191017';
-import * as room from './room.js?v=202612191017';
+import { esc, toast, shuffle } from './util.js?v=202612191019';
+import * as db from './db.js?v=202612191019';
+import * as G from './game.js?v=202612191019';
+import * as repo from './repo.js?v=202612191019';
+import * as wd from './wikidata.js?v=202612191019';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191019';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191019';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191019';
+import * as room from './room.js?v=202612191019';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -346,7 +346,7 @@ async function newTurn() {
 function scoreHTML() {
   const max = Math.max(...st.comps.map(c => c.score));
   return `<div class="pt-scores">${st.comps.map((c, i) => `<div class="pt-sc ${i === cur() && turnBased() ? 'now' : ''} ${c.score === max && max > 0 ? 'lead' : ''}" style="--c:${c.color}">
-    <img src="${esc(avSrc(c.avatar, c.color) || SIL(c.color))}" alt=""><b data-fit="8" data-fit-group="ptn">${esc(c.name)}</b><span class="s">${c.score}</span></div>`).join('')}</div>`;
+    <img src="${esc(avSrc(c.avatar, c.color) || SIL(c.color))}" alt=""><b data-fit="8" data-fit-group="ptn">${esc(c.name)}${st.game === 'meen' && st.q?.wrong ? `<small class="lives">${st.q.wrong[i] >= 3 ? 'طلع ❌' : '❤️'.repeat(3 - st.q.wrong[i])}</small>` : ''}</b><span class="s">${c.score}</span></div>`).join('')}</div>`;
 }
 const turnBased = () => ['bank', 'risk', 'tashkela', 'ehbed'].includes(st.game);
 function headHTML() {
@@ -440,10 +440,15 @@ function tashHTML() {
 function meenHTML() {
   const q = st.q;
   if (q.priv && q.img?.startsWith('local:') && !(q.img in localImgs)) resolveImg(q.img).then(() => draw());
-  if (q.priv) return `<div class="pt-card meen-priv"><div class="mp-top"><b class="lt">${esc(q.title)}</b>${q.reveal ? '' : `<span class="bk-time tt sm ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}</div>
-    <div class="mp-grid"><figure class="team-photo">${q.img ? `<img src="${esc(q.img.startsWith('local:') ? (localImgs[q.img] || '') : q.img)}" alt="صورة الفريق" referrerpolicy="no-referrer">` : ''}</figure>
-    <div class="mp-names">${q.xi.map((p, k) => { const f = q.found[k]; return `<button class="mp-n ${f != null ? 'got' : ''}" style="${f != null ? `--c:${comp(f).color}` : ''}" data-mk="${k}">${f != null || q.reveal ? esc(p.name) : hostView() ? `<i>${esc(p.name)}</i>` : '؟'}</button>`; }).join('')}</div></div>${flagBtn()}</div>
-    <p class="pt-hint">${st.comps.map((c, i) => `<span style="color:${c.color}">${esc(c.name)}: ${q.count[i]} ✓ ${q.wrong[i] >= 3 ? '❌ طلع' : '❤️'.repeat(3 - q.wrong[i])}</span>`).join(' · ')}</p>`;
+  if (q.priv) {
+    const src = q.img?.startsWith('local:') ? (localImgs[q.img] || '') : q.img;
+    return `<div class="mp">
+      <div class="mp-top"><b>${esc(q.title)}</b>${q.reveal ? '' : `<span class="mp-time tt ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}</div>
+      <div class="mp-body"><div class="mp-photo">${src ? `<img src="${esc(src)}" alt="صورة الفريق" referrerpolicy="no-referrer">` : ''}</div>
+      <div class="mp-names">${q.xi.map((p, k) => { const f = q.found[k], show = f != null || q.reveal;
+        return `<button class="mp-n ${f != null ? 'got' : ''} ${show ? 'open' : ''}" style="${f != null ? `--c:${comp(f).color}` : ''}" data-mk="${k}"><span class="no">${k + 1}</span><span class="nm">${show ? esc(p.name) : (hostView() || (q.peek && mode === 'local')) ? `<i>${esc(p.name)}</i>` : '؟'}</span></button>`; }).join('')}</div></div>
+      ${flagBtn()}</div>`;
+  }
   const ph = (q.photos || [])[q.pi || 0];
   return `<div class="pt-card lineup meen-wrap">${matchHead(q)}<div class="meen-grid ${ph ? '' : 'nophoto'}">${ph ? `<figure class="team-photo"><img src="${esc(ph.url)}" alt="صورة الفريق" referrerpolicy="no-referrer"><figcaption>${(q.photos.length > 1) ? `<button class="btn sm ghost" data-pi>🖼 صورة ثانية (${(q.pi || 0) + 1}/${q.photos.length})</button>` : ''}<a href="${esc(ph.page)}" target="_blank" rel="noopener">المصدر: ويكيميديا كومنز</a></figcaption></figure>` : ''}<div class="meen-pitch">${q.reveal ? '' : `<span class="bk-time tt sm ${q.left <= 10 ? 'low' : ''}">⏱ ${q.left}</span>`}${pitch(q.xi, (p, k) => {
     const f = q.found[k];
@@ -489,8 +494,8 @@ function drawDock() {
     b = q.shown || Object.keys(q.res).length === 2 ? `<button class="btn primary" data-a="next">التالي</button>` : `<button class="btn" data-a="reveal">كشف</button>`;
     hint = q.shown ? '' : 'اضغط على «؟؟» لما يجاوب';
   } else if (g === 'meen') {
-    b = q.reveal ? `<button class="btn primary" data-a="next">التالي</button>` : `<button class="btn" data-a="peek">${q.peek ? '🙈 إخفاء' : '👁 للمقدم'}</button><button class="btn danger" data-a="wrong">✗ ${esc(comp(cur()).name)} غلط / ما جاوب</button><button class="btn" data-a="reveal">كشف الكل</button>`;
-    hint = q.reveal ? '' : `دور ${comp(cur()).name}: يسمّي لاعب — اضغط عليه لو صح`;
+    b = q.reveal ? `<button class="btn primary" data-a="next">التالي</button>` : `${mode === 'local' ? `<button class="btn" data-a="peek">${q.peek ? '🙈' : '👁'}</button>` : ''}<button class="btn danger" data-a="wrong">✗ غلط</button><button class="btn" data-a="reveal">كشف الكل</button>`;
+    hint = q.reveal ? '' : `دور ${comp(cur()).name}`;
   } else if (g === 'ehbed') {
     if (!q.opts) b = `<button class="btn primary" data-a="opts">عرض الخيارات الثلاثة</button>`;
     else if (q.picked != null) b = `<button class="btn primary" data-a="next">التالي</button>`;

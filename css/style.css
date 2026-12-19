@@ -784,3 +784,28 @@ body.pt-remote .pt-card .big{font-size:clamp(17px,3vh,28px)}
 .mc-edit .row{display:flex;gap:6px}.mc-edit .row input,.mc-edit .row select{flex:1;min-width:0}
 .ce-prev img{max-width:100%;max-height:30vh;border-radius:8px}
 .ce-xi{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+/* مين في الصورة (team photo) — tidy layout */
+.mp{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;position:relative}
+.mp-top{flex:none;display:flex;align-items:center;justify-content:center;gap:10px}
+.mp-top b{font-size:clamp(15px,2.4vh,22px);color:var(--neon)}
+.mp-time{flex:none;padding:2px 10px;border-radius:99px;background:#12301c;font-weight:900;font-size:clamp(14px,2.2vh,20px);direction:ltr}
+.mp-time.low{background:#3a1218;color:#ff8a95}
+.mp-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+.mp-photo{min-height:0;display:flex;align-items:center;justify-content:center}
+.mp-photo img{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;display:block}
+.mp-names{min-height:0;display:grid;grid-template-columns:1fr;grid-auto-rows:minmax(0,1fr);gap:6px}
+.mp-n{display:flex;align-items:center;gap:8px;min-height:0;padding:0 10px;border-radius:10px;border:2px solid #2f6b3c;background:#0f2015;color:#cfe8d5;font-family:inherit;font-weight:800;cursor:pointer;overflow:hidden;text-align:start}
+.mp-n .no{flex:none;width:1.6em;height:1.6em;border-radius:50%;display:grid;place-items:center;background:#1d3a26;font-size:.8em}
+.mp-n .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,1.9vh,17px)}
+.mp-n.got{border-color:var(--c);background:color-mix(in srgb,var(--c) 28%,#0a160f);color:#fff}
+.mp-n.got .no{background:var(--c);color:#0a160f}
+.mp-n i{color:#c9b36e;font-style:normal}
+.mp .pt-flag{position:static;align-self:flex-start}
+.pt-sc .lives{display:block;font-size:10px;line-height:1.2;font-weight:400}
+@media (orientation:portrait){
+  .mp-body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .mp-photo img{max-height:30vh;width:100%;object-fit:cover}
+  .mp-names{grid-template-columns:1fr 1fr 1fr;grid-auto-rows:minmax(34px,1fr)}
+  .mp-n{padding:0 6px;gap:5px}.mp-n .nm{font-size:clamp(11px,1.7vh,15px)}
+}
+.pt-sc .lives{white-space:nowrap;letter-spacing:-2px;font-size:9px}
