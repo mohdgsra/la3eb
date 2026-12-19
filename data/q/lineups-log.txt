@@ -31,6 +31,7 @@ ok 2022 UEFA Champions League final
 ok 2023 UEFA Champions League final
 ok 2024 UEFA Champions League final
 ok 2025 UEFA Champions League final
+ok 2026 UEFA Champions League final
 ok 1990 FIFA World Cup final
 ok 1994 FIFA World Cup final
 ok 1998 FIFA World Cup final
@@ -40,6 +41,7 @@ ok 2010 FIFA World Cup final
 no lineups 2014 FIFA World Cup final (0)
 ok 2018 FIFA World Cup final
 ok 2022 FIFA World Cup final
+ok 2026 FIFA World Cup final
 ok UEFA Euro 1996 final
 ok UEFA Euro 2000 final
 ok UEFA Euro 2004 final
@@ -64,6 +66,7 @@ ok 2022 UEFA Europa League final
 ok 2023 UEFA Europa League final
 ok 2024 UEFA Europa League final
 ok 2025 UEFA Europa League final
+ok 2026 UEFA Europa League final
 ok 1998 UEFA Cup final
 no lineups 1999 UEFA Cup final (1)
 ok 2000 UEFA Cup final
@@ -102,6 +105,7 @@ ok 2022 FA Cup final
 ok 2023 FA Cup final
 ok 2024 FA Cup final
 ok 2025 FA Cup final
+ok 2026 FA Cup final
 no lineups 2010 Copa del Rey final (1)
 ok 2011 Copa del Rey final
 ok 2012 Copa del Rey final
@@ -118,6 +122,7 @@ ok 2022 Copa del Rey final
 ok 2023 Copa del Rey final
 ok 2024 Copa del Rey final
 ok 2025 Copa del Rey final
+ok 2026 Copa del Rey final
 ok 2010 DFB-Pokal final
 ok 2011 DFB-Pokal final
 ok 2012 DFB-Pokal final
@@ -134,6 +139,7 @@ ok 2022 DFB-Pokal final
 ok 2023 DFB-Pokal final
 ok 2024 DFB-Pokal final
 ok 2025 DFB-Pokal final
+ok 2026 DFB-Pokal final
 ok 2010 Coppa Italia final
 ok 2011 Coppa Italia final
 ok 2012 Coppa Italia final
@@ -150,6 +156,7 @@ ok 2022 Coppa Italia final
 ok 2023 Coppa Italia final
 ok 2024 Coppa Italia final
 ok 2025 Coppa Italia final
+ok 2026 Coppa Italia final
 missing 2010 EFL Cup final
 missing 2011 EFL Cup final
 missing 2012 EFL Cup final
@@ -166,6 +173,7 @@ ok 2022 EFL Cup final
 ok 2023 EFL Cup final
 ok 2024 EFL Cup final
 ok 2025 EFL Cup final
+ok 2026 EFL Cup final
 ok 2004 Copa América final
 ok 2007 Copa América final
 ok 2011 Copa América final
@@ -221,6 +229,7 @@ ok 2022 UEFA Super Cup
 ok 2023 UEFA Super Cup
 ok 2024 UEFA Super Cup
 ok 2025 UEFA Super Cup
+ok 2026 UEFA Super Cup
 ok 2004 Africa Cup of Nations final
 ok 2006 Africa Cup of Nations final
 ok 2008 Africa Cup of Nations final
@@ -239,4 +248,52 @@ ok 2011 AFC Asian Cup final
 ok 2015 AFC Asian Cup final
 ok 2019 AFC Asian Cup final
 ok 2023 AFC Asian Cup final
-450 lineups
+ok Argentina v England (1986 FIFA World Cup)
+ok Italy v West Germany (1970 FIFA World Cup)
+no lineups Uruguay v Brazil (1950 FIFA World Cup) (0)
+ok 1986 FIFA World Cup final
+ok 1982 FIFA World Cup final
+ok 1978 FIFA World Cup final
+ok 1974 FIFA World Cup final
+ok 1970 FIFA World Cup final
+ok Brazil v Italy (1982 FIFA World Cup)
+ok West Germany v France (1982 FIFA World Cup)
+ok Barcelona 6–1 Paris Saint-Germain
+no lineups Liverpool 4–0 Barcelona (0)
+missing 2019 Liverpool v Barcelona
+missing Manchester City 3–2 Queens Park Rangers
+missing 2012 Manchester City v Queens Park Rangers
+ok Manchester United 8–2 Arsenal
+missing Real Madrid 2–6 Barcelona
+missing 2009 El Clásico (May)
+missing Bayern Munich 2–8 Barcelona
+ok Barcelona 2–8 Bayern Munich
+missing Liverpool 4–3 Newcastle United
+missing Ajax 2–3 Tottenham Hotspur
+missing Deportivo La Coruña 4–0 Milan
+missing Roma 3–0 Barcelona
+ok 1990 FIFA World Cup knockout stage: 15/15 matches
+ok 1994 FIFA World Cup knockout stage: 15/15 matches
+ok 1998 FIFA World Cup knockout stage: 15/15 matches
+ok 2002 FIFA World Cup knockout stage: 14/14 matches
+ok 2006 FIFA World Cup knockout stage: 14/14 matches
+ok 2010 FIFA World Cup knockout stage: 15/15 matches
+ok 2014 FIFA World Cup knockout stage: 14/14 matches
+ok 2018 FIFA World Cup knockout stage: 15/15 matches
+ok 2022 FIFA World Cup knockout stage: 13/13 matches
+ok 2026 FIFA World Cup knockout stage: 0/0 matches
+ok UEFA Euro 1996 knockout stage: 6/6 matches
+ok UEFA Euro 2000 knockout stage: 6/6 matches
+ok UEFA Euro 2004 knockout stage: 6/6 matches
+ok UEFA Euro 2008 knockout stage: 6/6 matches
+ok UEFA Euro 2012 knockout stage: 6/6 matches
+ok UEFA Euro 2016 knockout stage: 14/14 matches
+ok UEFA Euro 2020 knockout stage: 14/14 matches
+ok UEFA Euro 2024 knockout stage: 14/14 matches
+ok 2015 Copa América knockout stage: 7/7 matches
+missing 2016 Copa América knockout stage
+ok 2019 Copa América knockout stage: 7/7 matches
+ok 2021 Copa América knockout stage: 7/7 matches
+ok 2024 Copa América knockout stage: 7/7 matches
+ok Copa América Centenario knockout stage: 7/7 matches
+966 lineups
