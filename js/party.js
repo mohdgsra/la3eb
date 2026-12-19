@@ -1,15 +1,15 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612191013';
-import * as db from './db.js?v=202612191013';
-import * as G from './game.js?v=202612191013';
-import * as repo from './repo.js?v=202612191013';
-import * as wd from './wikidata.js?v=202612191013';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191013';
-import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191013';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191013';
-import * as room from './room.js?v=202612191013';
+import { esc, toast, shuffle } from './util.js?v=202612191015';
+import * as db from './db.js?v=202612191015';
+import * as G from './game.js?v=202612191015';
+import * as repo from './repo.js?v=202612191015';
+import * as wd from './wikidata.js?v=202612191015';
+import { avatarSrc as avSrc } from './avatar.js?v=202612191015';
+import { logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612191015';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612191015';
+import * as room from './room.js?v=202612191015';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -188,7 +188,7 @@ async function drawPriv() {
   const box = view.querySelector('#ph-priv'); if (!box) return;
   const cards = await privateCards();
   if (cards) { box.innerHTML = `<span>🖼 صور «مين في الصورة» من ملفاتك: <b>${cards.length}</b> صورة جاهزة ✓</span><button class="btn sm ghost" id="pv-lock">قفل</button>`; box.querySelector('#pv-lock').onclick = async () => { await db.setMeta('meenKey', null); privCards = null; drawPriv(); }; return; }
-  box.innerHTML = `<span>🔐 صور «مين في الصورة» من ملفات ريمونتادا (خاصة فيك):</span><input id="pv-pass" type="password" placeholder="كلمة السر" autocomplete="off"><button class="btn sm primary" id="pv-ok">فتح</button>`;
+  box.innerHTML = `<span>🔐 صور «مين في الصورة» من ملفات ريمونتادا (خاصة فيك):</span><input id="pv-pass" type="password" inputmode="numeric" pattern="[0-9]*" placeholder="كلمة السر (أرقام)" autocomplete="off"><button class="btn sm primary" id="pv-ok">فتح</button>`;
   box.querySelector('#pv-ok').onclick = async () => {
     const pass = box.querySelector('#pv-pass').value.trim(); if (!pass) return;
     try { const c = await decryptCards(pass); if (!c) throw 0; privCards = c; await db.setMeta('meenKey', pass); toast(`تم ✓ — ${c.length} صورة`); drawPriv(); }

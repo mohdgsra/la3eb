@@ -1,5 +1,5 @@
 // Shared screen pieces: modal, images with safe fallbacks, sounds, confetti.
-import { esc, initials } from './util.js?v=202612191013';
+import { esc, initials } from './util.js?v=202612191015';
 
 export const SIL = c => 'data:image/svg+xml;utf8,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 110"><circle cx="50" cy="36" r="20" fill="${c || '#5a7a64'}"/><path d="M12 108c2-28 18-42 38-42s36 14 38 42z" fill="${c || '#5a7a64'}"/></svg>`);
