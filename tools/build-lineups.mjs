@@ -60,12 +60,14 @@ async function infoboxCrests(titles) {
 }
 const MONTHS = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
 function matchDate(wt) {
-  const m = wt.match(/\|\s*date\s*=\s*([^\n]*)/i); if (!m) return null;
-  const v = m[1];
-  let k = v.match(/\{\{\s*(?:start date|start date and age|dts)[^|]*\|\s*(\d{4})\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})/i);
-  if (k) return `${k[1]}-${k[2].padStart(2, '0')}-${k[3].padStart(2, '0')}`;
-  k = v.match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/) ; if (k && MONTHS[k[2].toLowerCase()]) return `${k[3]}-${String(MONTHS[k[2].toLowerCase()]).padStart(2, '0')}-${k[1].padStart(2, '0')}`;
-  k = v.match(/([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/); if (k && MONTHS[k[1].toLowerCase()]) return `${k[3]}-${String(MONTHS[k[1].toLowerCase()]).padStart(2, '0')}-${k[2].padStart(2, '0')}`;
+  // every "| date = …" line (infobox + football box), skipping maintenance tags like {{Use dmy dates|date=July 2021}}
+  const lines = [...wt.matchAll(/^\s*\|\s*date\s*=\s*(.+)$/gim)].map(m => m[1]);
+  for (const v of lines) {
+    let k = v.match(/\{\{\s*(?:start date|start date and age|dts)\s*\|\s*(\d{4})\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})/i);
+    if (k) return `${k[1]}-${k[2].padStart(2, '0')}-${k[3].padStart(2, '0')}`;
+    k = v.match(/^\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/); if (k && MONTHS[k[2].toLowerCase()]) return `${k[3]}-${String(MONTHS[k[2].toLowerCase()]).padStart(2, '0')}-${k[1].padStart(2, '0')}`;
+    k = v.match(/^\s*([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/); if (k && MONTHS[k[1].toLowerCase()]) return `${k[3]}-${String(MONTHS[k[1].toLowerCase()]).padStart(2, '0')}-${k[2].padStart(2, '0')}`;
+  }
   return null;
 }
 
