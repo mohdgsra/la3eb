@@ -1,13 +1,13 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle } from './util.js?v=202612190824';
-import * as db from './db.js?v=202612190824';
-import * as G from './game.js?v=202612190824';
-import * as repo from './repo.js?v=202612190824';
-import { avatarSrc as avSrc } from './avatar.js?v=202612190824';
-import { modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612190824';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612190824';
+import { esc, toast, shuffle } from './util.js?v=202612190825';
+import * as db from './db.js?v=202612190825';
+import * as G from './game.js?v=202612190825';
+import * as repo from './repo.js?v=202612190825';
+import { avatarSrc as avSrc } from './avatar.js?v=202612190825';
+import { modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612190825';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612190825';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },
@@ -91,11 +91,11 @@ async function newTurn() {
     const [x] = pick(list); st.used.push(x.id);
     st.q = { ...x, step: 1, out: [], solved: null, shown: false };
   } else if (g === 'tashkela') {
-    const [x] = pick(list.filter(l => l.xi?.length === 11)); st.used.push(x.id);
+    const [x] = pick(list.filter(l => l.xi?.length === 11 && l.xi.filter(p => /[A-Za-z]/.test(p.name)).length <= 1)); st.used.push(x.id);
     const hide = shuffle(x.xi.map((_, k) => k).filter(k => x.xi[k].line !== 'GK')).slice(0, 2);
     st.q = { ...x, hide, res: {}, shown: false };
   } else if (g === 'meen') {
-    const [x] = pick(list.filter(l => l.xi?.length === 11)); st.used.push(x.id);
+    const [x] = pick(list.filter(l => l.xi?.length === 11 && l.xi.filter(p => /[A-Za-z]/.test(p.name)).length <= 1)); st.used.push(x.id);
     st.q = { ...x, found: {}, wrong: [0, 0, 0], count: [0, 0, 0], peek: false };
   } else if (g === 'ehbed') {
     const [x] = pick(list); st.used.push(x.id);
