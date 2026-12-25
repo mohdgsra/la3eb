@@ -909,3 +909,4 @@ body:has(#solo) .top-pts{display:none!important}body:has(#solo) .top-menu:not(.t
   body.fit main:has(> .game.solo){justify-content:flex-start}
   .found-box .hint-big,.found-box > p{font-size:15px}
 }
+.tabs{bottom:var(--ios-bar,0px)}
