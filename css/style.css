@@ -570,6 +570,8 @@ body.fit{position:fixed;inset:0;height:auto;padding-top:env(safe-area-inset-top)
 .solo-end .exs .ex b{text-align:start;width:auto;flex:1 1 auto;font-size:clamp(12px,1.9vh,17px)}
 /* never let the browser's bottom bar cover the game */
 body.fit{bottom:auto;height:var(--app-h,100%);padding-bottom:max(var(--ios-bar,0px),env(safe-area-inset-bottom,0px))}
+/* the small viewport (browser bars shown) is the safe height: nothing ends up under Safari's bar */
+@supports (height:100svh){ body.fit{height:min(var(--app-h,100svh),100svh);padding-bottom:env(safe-area-inset-bottom,0px)} }
 /* tie-break cards: the 2 win-circles sit in the card's corner, never cut */
 .tb-c{position:relative;flex-wrap:nowrap;padding-inline-end:clamp(22px,3.4vh,34px)!important}
 .tb-c .wins{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:clamp(5px,.9vh,9px);flex-direction:column;gap:clamp(4px,.8vh,8px)}
@@ -893,3 +895,10 @@ body.in-game .top-pts ~ .top-menu{margin-inline-start:4px}
   body.in-game .topnav a[data-t="search"],body.in-game .topnav a[data-t="db"],body.in-game .topnav a[data-t="history"]{display:none}
 }
 body:has(#solo) .top-pts{display:none!important}body:has(#solo) .top-menu:not(.top-pts){margin-inline-start:auto}
+
+/* phone portrait, «أكبر عدد»: a smaller list box, more room for the clubs */
+@media (max-width:600px) and (orientation:portrait){
+  .game.solo.list{grid-template-rows:auto auto minmax(0,1fr) minmax(84px,auto)}
+  .found-box{max-height:28vh}
+  .found-box .hint-big,.found-box > p{font-size:15px}
+}
