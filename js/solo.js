@@ -1,12 +1,12 @@
 // Solo challenge: three random clubs, name a player who played for all three.
 // Every correct answer adds to the streak; a wrong answer ends the run.
-import { esc, toast } from './util.js?v=202612251808';
-import * as repo from './repo.js?v=202612251808';
-import * as db from './db.js?v=202612251808';
-import { PRESET_CLUBS } from './clubs.js?v=202612251808';
-import { pickPlayer } from './ui-pickers.js?v=202612251808';
-import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds , startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612251808';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612251808';
+import { esc, toast } from './util.js?v=202612251811';
+import * as repo from './repo.js?v=202612251811';
+import * as db from './db.js?v=202612251811';
+import { PRESET_CLUBS } from './clubs.js?v=202612251811';
+import { pickPlayer } from './ui-pickers.js?v=202612251811';
+import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds , startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612251811';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612251811';
 
 // solo questions use clubs from the big five leagues only
 const BIG5_LEAGUES = ['الدوري الإنجليزي', 'الدوري الإسباني', 'الدوري الإيطالي', 'الدوري الألماني', 'الدوري الفرنسي'];

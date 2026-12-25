@@ -1,10 +1,10 @@
 // Smart memory: database first, internet second, then save what was verified.
-import * as db from './db.js?v=202612251808';
-import * as wd from './wikidata.js?v=202612251808';
-import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612251808';
+import * as db from './db.js?v=202612251811';
+import * as wd from './wikidata.js?v=202612251811';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612251811';
 const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
 const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
-import { matchScore, norm } from './util.js?v=202612251808';
+import { matchScore, norm } from './util.js?v=202612251811';
 
 const STALE_DAYS = 30;
 const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > (p.bundled ? 120 : STALE_DAYS);
