@@ -1,14 +1,16 @@
 // Solo challenge: three random clubs, name a player who played for all three.
 // Every correct answer adds to the streak; a wrong answer ends the run.
-import { esc, toast } from './util.js?v=202612191906';
-import * as repo from './repo.js?v=202612191906';
-import * as db from './db.js?v=202612191906';
-import { PRESET_CLUBS } from './clubs.js?v=202612191906';
-import { pickPlayer } from './ui-pickers.js?v=202612191906';
-import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds , startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191906';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612191906';
+import { esc, toast } from './util.js?v=202612251534';
+import * as repo from './repo.js?v=202612251534';
+import * as db from './db.js?v=202612251534';
+import { PRESET_CLUBS } from './clubs.js?v=202612251534';
+import { pickPlayer } from './ui-pickers.js?v=202612251534';
+import { modal, confirmBox, playerImg, logoImg, sfx, confetti, ICON, preloadSounds, fitText, stopSounds , startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612251534';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612251534';
 
-const SKIPS = 3;            // «تغيير الأندية» per run
+// solo questions use clubs from the big five leagues only
+const BIG5_LEAGUES = ['الدوري الإنجليزي', 'الدوري الإسباني', 'الدوري الإيطالي', 'الدوري الألماني', 'الدوري الفرنسي'];
+const BIG5 = new Set(PRESET_CLUBS.filter(c => BIG5_LEAGUES.includes(c.league)).map(c => c.id));
 const LIVES = 3;            // wrong answers allowed in «أكبر عدد»
 // modes: streak with 3 clubs, streak with 2 clubs, «أكبر عدد» with 2 clubs
 const MODES = {
@@ -21,7 +23,7 @@ const M = () => MODES[run?.mode] || MODES.s3;
 const clubsWord = () => M().n === 2 ? 'الناديين' : 'الأندية الثلاثة';
 const forClubs = () => M().n === 2 ? 'للناديين' : 'للأندية الثلاثة';
 
-const newRun = (mode = run?.mode || 's3') => ({ mode, streak: 0, skips: SKIPS, used: [], combos: [], q: null, history: [], startedAt: new Date().toISOString() });
+const newRun = (mode = run?.mode || 's3') => ({ mode, streak: 0, used: [], combos: [], q: null, history: [], startedAt: new Date().toISOString() });
 const save = () => db.setMeta('soloRun', run);
 
 export async function mountSolo(view, arg) {
@@ -58,10 +60,9 @@ export function unmountSolo() { stopMusic(); document.body.classList.remove('in-
 async function nextQuestion(skip = false) {
   if (busy) { if (skip) toast('لحظة… جاري اختيار الأندية'); return; }
   busy = true;
-  if (skip) { run.skips--; }
   run.q = null; draw(); drawDock(M().n === 2 ? '🎲 جاري اختيار ناديين…' : '🎲 جاري اختيار ثلاثة أندية…');
   try {
-    const t = await repo.randomTrio({ n: M().n, minAnswers: M().kind === 'list' ? 8 : 1, usedClubs: new Set(run.history.slice(-4).flatMap(h => h.clubs)), usedCombos: new Set(run.combos) });
+    const t = await repo.randomTrio({ n: M().n, minAnswers: M().kind === 'list' ? 8 : 1, usedClubs: new Set(run.history.slice(-4).flatMap(h => h.clubs)), usedCombos: new Set(run.combos), only: BIG5 });
     const full = await repo.getClubs(t.ids);
     run.q = { clubs: t.ids.map(id => { const c = full.get(id) || PRESET_CLUBS.find(x => x.id === id); return { id: c.id, ar: c.ar, en: c.en, logo: c.customLogo || c.logo || '' }; }),
       example: t.example, answers: t.answers, answer: null, checks: null, state: 'ask', found: [], lives: LIVES, misses: [] };
@@ -160,7 +161,7 @@ function draw(animateClubs = false) {
     <div class="solo-stats">
       <div class="st-box fire"><small>الستريك</small><b>🔥 ${run.streak}</b></div>
       <div class="st-box"><small>أفضل ستريك${M().n === 2 ? ' (ناديين)' : ''}</small><b>🏆 ${best}</b></div>
-      <div class="st-box"><small>تغيير الأندية</small><b>🎲 ${run.skips}</b></div>
+      <div class="st-box"><small>تغيير الأندية</small><b>🎲 ∞</b></div>
     </div>
     <div class="solo-q"><span data-fit="10">اذكر لاعباً لعب مباريات رسمية مع ${clubsWord()}</span></div>
     <div class="slots solo-slots n${M().n}">${q ? q.clubs.map((c, k) => `<div class="slot filled" style="--c:var(--neon2);${animateClubs ? `animation-delay:${k * .25}s` : ''}"><span class="by" data-fit="8" data-fit-group="by"><b>${k + 1}</b></span><span class="lg">${logoImg(c, 128)}</span><span class="cn" data-fit="8" data-fit-group="cn">${esc(c.ar || c.en)}</span></div>`).join('')
@@ -226,13 +227,13 @@ function drawDock(msg) {
   const q = run?.q;
   let hint = msg || '', btns = '';
   if (!msg && M().kind === 'list' && q) {
-    if (q.state === 'ask') { hint = `لاعبين للناديين — باقي ${q.lives} أخطاء`; btns = `${q.found.length ? `<button class="btn" id="l-end">انتهيت</button>` : `<button class="btn" id="s-skip" ${run.skips ? '' : 'disabled'}>🎲 تغيير (${run.skips})</button>`}<button class="btn primary" id="s-ans">إدخال لاعب</button>`; }
+    if (q.state === 'ask') { hint = `لاعبين للناديين — باقي ${q.lives} أخطاء`; btns = `${q.found.length ? `<button class="btn" id="l-end">انتهيت</button>` : `<button class="btn" id="s-skip">🎲 تغيير</button>`}<button class="btn primary" id="s-ans">إدخال لاعب</button>`; }
     else if (q.state === 'decide') { hint = 'هل تُحسب الإجابة صحيحة؟'; btns = `<button class="btn" id="l-no">خطأ</button><button class="btn primary" id="l-yes">صحيحة</button>`; }
     else if (q.state === 'over') { hint = q.found.length >= best && best > 0 ? 'رقم قياسي! 🏆' : 'حاول تكسر رقمك'; btns = `<a class="btn" href="#home">الرئيسية</a><button class="btn primary" id="l-new">ناديين جدد</button>`; }
     else hint = 'جاري التحقق…';
   } else if (!msg) {
     if (!q) hint = '…';
-    else if (q.state === 'ask') { hint = `من لعب ${forClubs()}؟`; btns = `<button class="btn" id="s-skip" ${run.skips ? '' : 'disabled'}>🎲 تغيير (${run.skips})</button><button class="btn primary" id="s-ans">إدخال اللاعب</button>`; }
+    else if (q.state === 'ask') { hint = `من لعب ${forClubs()}؟`; btns = `<button class="btn" id="s-skip">🎲 تغيير</button><button class="btn primary" id="s-ans">إدخال اللاعب</button>`; }
     else if (q.state === 'decide') { hint = 'هل تُحسب الإجابة صحيحة؟'; btns = `<button class="btn" id="s-no">خطأ</button><button class="btn primary" id="s-yes">صحيحة</button>`; }
     else if (q.state === 'won') { hint = 'أحسنت! جاهز للأندية التالية؟'; btns = `<button class="btn primary" id="s-next">الأندية التالية</button>`; }
     else if (q.state === 'lost') { hint = 'حاول تكسر رقمك'; btns = `<a class="btn" href="#home">الرئيسية</a><button class="btn primary" id="s-again">ابدأ من جديد</button>`; }
@@ -263,7 +264,7 @@ function menu() {
     <button class="btn danger" data-a="restart">بدء تحدٍ جديد (تصفير الستريك)</button>
     <button class="btn" data-a="resetbest">تصفير أفضل ستريك</button>
     <a class="btn ghost" href="#home" data-a="home">الصفحة الرئيسية</a></div>
-    <p class="muted small" style="margin-top:12px">${M().kind === 'list' ? `القواعد: ناديين عشوائيين لعب لهما لاعبين كثير. اذكر أكبر عدد من اللاعبين اللي لعبوا مباريات رسمية مع الفريق الأول في الناديين. عندك ${LIVES} أخطاء، ولما تنتهي يطلع لك لاعبين فاتوك.` : `القواعد: ${M().n === 2 ? 'ناديين عشوائيين' : 'ثلاثة أندية عشوائية'} في كل مرة (يوجد دائماً لاعب واحد على الأقل لعب لها). تُحسب الإجابة إذا لعب اللاعب مباريات رسمية مع الفريق الأول في ${clubsWord()}. كل إجابة صحيحة تزيد الستريك، وأول خطأ ينهيه. عندك ${SKIPS} مرات لتغيير الأندية في كل تحدٍ، ولا يتكرر نفس اللاعب.`}</p>` });
+    <p class="muted small" style="margin-top:12px">${M().kind === 'list' ? `القواعد: ناديين عشوائيين من الدوريات الخمس الكبرى لعب لهما لاعبين كثير. اذكر أكبر عدد من اللاعبين اللي لعبوا مباريات رسمية مع الفريق الأول في الناديين. عندك ${LIVES} أخطاء، ولما تنتهي يطلع لك لاعبين فاتوك.` : `القواعد: ${M().n === 2 ? 'ناديين عشوائيين' : 'ثلاثة أندية عشوائية'} في كل مرة (يوجد دائماً لاعب واحد على الأقل لعب لها). تُحسب الإجابة إذا لعب اللاعب مباريات رسمية مع الفريق الأول في ${clubsWord()}. كل إجابة صحيحة تزيد الستريك، وأول خطأ ينهيه. تقدر تغيّر الأندية كم ما تبي، ولا يتكرر نفس اللاعب. الأندية كلها من الدوريات الخمس الكبرى (الإنجليزي، الإسباني، الإيطالي، الألماني، الفرنسي).`}</p>` });
   m.body.onclick = async e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a; m.close();

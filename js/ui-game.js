@@ -1,13 +1,13 @@
 // The game screen (follows the reference video) and the final results screen.
-import { esc, toast, shuffle, timed } from './util.js?v=202612191906';
-import * as G from './game.js?v=202612191906';
-import * as repo from './repo.js?v=202612191906';
-import * as db from './db.js?v=202612191906';
-import { PRESET_CLUBS } from './clubs.js?v=202612191906';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612191906';
-import * as room from './room.js?v=202612191906';
-import { avatarSrc as avSrc } from './avatar.js?v=202612191906';
-import { pointsPanel, setSoundSink, modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612191906';
+import { esc, toast, shuffle, timed } from './util.js?v=202612251534';
+import * as G from './game.js?v=202612251534';
+import * as repo from './repo.js?v=202612251534';
+import * as db from './db.js?v=202612251534';
+import { PRESET_CLUBS } from './clubs.js?v=202612251534';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612251534';
+import * as room from './room.js?v=202612251534';
+import { avatarSrc as avSrc } from './avatar.js?v=202612251534';
+import { pointsPanel, setSoundSink, modal, confirmBox, playerImg, logoImg, SIL, sfx, confetti, ICON, preloadSounds, fitText, stopSounds, startMusic, stopMusic, musicOn, setMusicOn } from './ui-common.js?v=202612251534';
 
 let ctx, game, lastTotals = null, busy = false;
 

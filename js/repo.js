@@ -1,10 +1,10 @@
 // Smart memory: database first, internet second, then save what was verified.
-import * as db from './db.js?v=202612191906';
-import * as wd from './wikidata.js?v=202612191906';
-import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612191906';
+import * as db from './db.js?v=202612251534';
+import * as wd from './wikidata.js?v=202612251534';
+import { PRESET_CLUBS, crestUrl, crestPage } from './clubs.js?v=202612251534';
 const presetFull = c => ({ ...c, logo: crestUrl(c.crest), logoSource: crestPage(c.crest), logoCheckedAt: '2026-12-18' });
 const PRESET = new Map(PRESET_CLUBS.map(c => [c.id, presetFull(c)]));
-import { matchScore, norm } from './util.js?v=202612191906';
+import { matchScore, norm } from './util.js?v=202612251534';
 
 const STALE_DAYS = 30;
 const isStale = p => !p.fetchedAt || (Date.now() - new Date(p.fetchedAt)) / 864e5 > (p.bundled ? 120 : STALE_DAYS);
@@ -323,10 +323,11 @@ export async function loadTrioIndex() {
 
 // Three random famous clubs that at least one real player played for
 // (verified official appearances), so there is always a correct answer.
-export async function randomTrio({ usedClubs = new Set(), usedCombos = new Set(), n = 3, minAnswers = 1 } = {}) {
+export async function randomTrio({ usedClubs = new Set(), usedCombos = new Set(), n = 3, minAnswers = 1, only = null } = {}) {
   const { shuffle } = await import('./util.js');
   const all = await loadTrioIndex();
-  const idx = all.filter(x => x.cs.length >= n);
+  // «only»: limit the clubs asked about (e.g. the big five leagues); answers still count every player
+  const idx = (only ? all.map(x => ({ ...x, cs: x.cs.filter(c => only.has(c)) })) : all).filter(x => x.cs.length >= n);
   if (idx.length) {
     // favour well-known players (more Wikipedia languages) so the clubs make sense together
     const famous = idx.filter(x => x.f >= 45);
@@ -344,7 +345,7 @@ export async function randomTrio({ usedClubs = new Set(), usedCombos = new Set()
     if (fallback) return fallback;
   }
   // fallback while the index can't be loaded: check a few famous players at once
-  const presetIds = new Set(PRESET_CLUBS.map(c => c.id));
+  const presetIds = new Set(PRESET_CLUBS.map(c => c.id).filter(id => !only || only.has(id)));
   const pool = shuffle(await randomPool('all').catch(() => [])).slice(0, 8);
   const found = await Promise.race([
     Promise.any(pool.map(async id => {
@@ -356,7 +357,7 @@ export async function randomTrio({ usedClubs = new Set(), usedCombos = new Set()
     new Promise(r => setTimeout(() => r(null), 12000)),
   ]);
   if (found) return found;
-  return { ids: shuffle(PRESET_CLUBS.filter(c => !usedClubs.has(c.id))).slice(0, n).map(c => c.id), example: null, answers: [] };
+  return { ids: shuffle(PRESET_CLUBS.filter(c => !usedClubs.has(c.id) && (!only || only.has(c.id)))).slice(0, n).map(c => c.id), example: null, answers: [] };
 }
 
 
