@@ -898,11 +898,14 @@ body:has(#solo) .top-pts{display:none!important}body:has(#solo) .top-menu:not(.t
 
 /* phone portrait, «أكبر عدد»: a smaller list box, more room for the clubs */
 @media (max-width:600px) and (orientation:portrait){
-  .game.solo.list{grid-template-rows:auto auto auto minmax(0,1fr)}
-  .game.solo.list .solo-slots{height:auto}
-  .game.solo.list .slot{height:auto}
-  .game.solo.list .slot .lg{flex:none;height:clamp(96px,28vw,120px)}
-  .game.solo.list{align-content:start}
-  .game.solo.list .found-box{max-height:24vh}
+  /* the solo game takes only the room it needs, and the buttons come right under it
+     (whatever is left of the screen stays empty below them, never under Safari's bar) */
+  .game.solo,.game.solo.list{flex:0 0 auto;grid-template-rows:auto auto auto auto;align-content:start}
+  .game.solo .solo-slots{height:auto}
+  .game.solo .slot{height:auto}
+  .game.solo .slot .lg{flex:none;height:clamp(96px,28vw,120px)}
+  .game.solo.list .found-box{height:clamp(110px,22vh,200px)}
+  .game.solo .solo-ans{height:clamp(120px,22vh,200px)}
+  body.fit main:has(> .game.solo){justify-content:flex-start}
   .found-box .hint-big,.found-box > p{font-size:15px}
 }
