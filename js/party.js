@@ -1,15 +1,15 @@
 // «ألعاب أكثر» — quick party games for the same three competitors:
 // بنك · ريسك · من اللاعب؟ · التشكيلة · مين في التشكيلة · اهبد صح
 // Questions live in data/q/*.json. Every question has a «⚠️ بلّغ عن خطأ» button.
-import { esc, toast, shuffle, timed, setTimed } from './util.js?v=202612251534';
-import * as db from './db.js?v=202612251534';
-import * as G from './game.js?v=202612251534';
-import * as repo from './repo.js?v=202612251534';
-import * as wd from './wikidata.js?v=202612251534';
-import { avatarSrc as avSrc } from './avatar.js?v=202612251534';
-import { pointsPanel, setSoundSink, logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612251534';
-import { toggleFull, isStandalone } from './ui-game.js?v=202612251534';
-import * as room from './room.js?v=202612251534';
+import { esc, toast, shuffle, timed, setTimed } from './util.js?v=202612251804';
+import * as db from './db.js?v=202612251804';
+import * as G from './game.js?v=202612251804';
+import * as repo from './repo.js?v=202612251804';
+import * as wd from './wikidata.js?v=202612251804';
+import { avatarSrc as avSrc } from './avatar.js?v=202612251804';
+import { pointsPanel, setSoundSink, logoImg, modal, confirmBox, sfx, confetti, fitText, startMusic, stopMusic, musicOn, setMusicOn, SIL, playerImg } from './ui-common.js?v=202612251804';
+import { toggleFull, isStandalone } from './ui-game.js?v=202612251804';
+import * as room from './room.js?v=202612251804';
 
 export const GAMES = {
   bank: { name: 'بنك', icon: '🏦', desc: 'أسئلة سريعة بالدور. كل إجابة صحيحة ترفع السلسلة ١-٢-٤-٦-٨-١٠، وقل «بنك» قبل ما تغلط عشان تحفظ نقاطك.', file: 'bank' },

@@ -1,8 +1,8 @@
 // The phone screen of a competitor who joined the game room.
-import { esc, toast } from './util.js?v=202612251534';
-import * as room from './room.js?v=202612251534';
-import { pickPlayer, pickClub } from './ui-pickers.js?v=202612251534';
-import { logoImg, fitText, sfx } from './ui-common.js?v=202612251534';
+import { esc, toast } from './util.js?v=202612251804';
+import * as room from './room.js?v=202612251804';
+import { pickPlayer, pickClub } from './ui-pickers.js?v=202612251804';
+import { logoImg, fitText, sfx } from './ui-common.js?v=202612251804';
 
 let me = null, prompt = null, state = 'idle', seats = null, view = null, sentKey = null, picking = false;
 

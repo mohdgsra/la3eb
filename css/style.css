@@ -569,7 +569,7 @@ body.fit{position:fixed;inset:0;height:auto;padding-top:env(safe-area-inset-top)
 .solo-end .exs .ex img{width:clamp(30px,5vh,46px);height:clamp(30px,5vh,46px);flex:none;color:transparent;background:#1d2b1d}
 .solo-end .exs .ex b{text-align:start;width:auto;flex:1 1 auto;font-size:clamp(12px,1.9vh,17px)}
 /* never let the browser's bottom bar cover the game */
-body.fit{bottom:auto;height:var(--app-h,100%);padding-bottom:var(--ios-bar,0px)}
+body.fit{bottom:auto;height:var(--app-h,100%);padding-bottom:max(var(--ios-bar,0px),env(safe-area-inset-bottom,0px))}
 /* tie-break cards: the 2 win-circles sit in the card's corner, never cut */
 .tb-c{position:relative;flex-wrap:nowrap;padding-inline-end:clamp(22px,3.4vh,34px)!important}
 .tb-c .wins{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:clamp(5px,.9vh,9px);flex-direction:column;gap:clamp(4px,.8vh,8px)}
@@ -887,3 +887,9 @@ body.in-game .top-pts ~ .top-menu{margin-inline-start:4px}
 .qp-row b{color:var(--c);font-size:17px}.qp-s{font-size:24px;font-weight:900;color:var(--neon);direction:ltr}
 .qp-b{grid-column:1/-1;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .qp-b .btn{min-width:54px;font-size:17px}.qp-b input{width:80px;flex:1;min-width:60px}
+
+/* phone, inside a game: fewer icons in the top bar so the title fits */
+@media (max-width:759px){
+  body.in-game .topnav a[data-t="search"],body.in-game .topnav a[data-t="db"],body.in-game .topnav a[data-t="history"]{display:none}
+}
+body:has(#solo) .top-pts{display:none!important}body:has(#solo) .top-menu:not(.top-pts){margin-inline-start:auto}
